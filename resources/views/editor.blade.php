@@ -2578,41 +2578,157 @@
     <!-- 6. MODALS                                                                 -->
     <!-- ========================================================================= -->
 
-    <!-- Modal 1: Buka Dokumen Lokal -->
+    <!-- Modal 1: Buka Dokumen Lokal (Pilihan: Program Ini vs Perangkat Pengguna) -->
     <div id="modal-open-file" class="editor-modal hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-50 items-center justify-center p-4">
-        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-2xl max-w-lg w-full border border-gray-200 dark:border-gray-800 overflow-hidden">
-            <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-                <h3 class="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
-                    <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
-                    Buka Dokumen dari File Lokal
-                </h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-xl w-full border border-gray-200 dark:border-gray-800 overflow-hidden flex flex-col max-h-[90vh]">
+            <!-- Header -->
+            <div class="p-4 sm:p-5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-sm text-gray-900 dark:text-white">
+                            Buka Dokumen Lokal di Xishie Studio
+                        </h3>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">
+                            Pilih sumber dokumen: data naskah di program ini atau dari perangkat pengguna
+                        </p>
+                    </div>
+                </div>
+                <button data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
             </div>
-            <div class="p-6">
-                <label for="local-file-input" class="border-2 border-dashed border-indigo-200 dark:border-indigo-900/60 hover:border-indigo-500 rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer bg-indigo-50/40 dark:bg-indigo-950/20 transition group">
-                    <svg class="w-12 h-12 text-indigo-500 group-hover:scale-110 transition duration-200 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
-                    </svg>
-                    <span class="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-1">Pilih Berkas dari Komputer</span>
-                    <span class="text-xs text-gray-500">Mendukung .docx, .doc, .md, .html, .txt, .json</span>
-                    <input type="file" id="local-file-input" class="hidden" accept=".docx,.doc,.md,.markdown,.html,.htm,.txt,.json" />
-                </label>
 
-                <!-- Sample template loader -->
-                <div class="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800 space-y-2">
-                    <div class="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Atau Coba Contoh Naskah Terstruktur:</div>
-                    <button data-load-sample="skripsi" class="w-full px-3 py-2 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 hover:bg-indigo-100 transition flex items-center justify-between border border-indigo-200 dark:border-indigo-800 cursor-pointer">
-                        <span><i class="fa-solid fa-graduation-cap mr-1 text-indigo-500"></i> Naskah Skripsi / Penelitian (Format 4-4-3-3 cm, Sampul & Bab I)</span>
-                        <span>Muat →</span>
+            <!-- Two Source Choices: Program Ini vs Perangkat Pengguna -->
+            <div class="px-5 pt-4 pb-2 shrink-0">
+                <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700">
+                    <!-- Choice 1: Dokumen Naskah Program Ini -->
+                    <button
+                        type="button"
+                        id="tab-source-program"
+                        class="source-tab-btn flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition cursor-pointer bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-300 shadow-xs"
+                        data-target="panel-source-program"
+                        title="Mengambil dari data dokumen naskah yang ada di program ini"
+                    >
+                        <i class="fa-solid fa-server text-xs"></i>
+                        <span>Naskah di Program Ini</span>
+                        <span id="badge-program-docs-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 font-extrabold">
+                            {{ count($programDocuments ?? []) }}
+                        </span>
                     </button>
-                    <button data-load-sample="report" class="w-full px-3 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-800 dark:bg-gray-800 dark:text-gray-200 hover:bg-gray-100 transition flex items-center justify-between border border-gray-200 dark:border-gray-700 cursor-pointer">
-                        <span><i class="fa-solid fa-file-lines mr-1 text-blue-500"></i> Laporan Riset & Tabel Matriks (Format Normal 2.54 cm)</span>
-                        <span>Muat →</span>
+
+                    <!-- Choice 2: Dari Perangkat Pengguna -->
+                    <button
+                        type="button"
+                        id="tab-source-device"
+                        class="source-tab-btn flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-300"
+                        data-target="panel-source-device"
+                        title="Mengambil dari perangkat pengguna"
+                    >
+                        <i class="fa-solid fa-laptop text-xs"></i>
+                        <span>Dari Perangkat Pengguna</span>
                     </button>
                 </div>
             </div>
-            <div class="p-4 bg-gray-50 dark:bg-gray-800/40 border-t border-gray-100 dark:border-gray-800 flex justify-end">
-                <button data-close-modal class="px-4 py-2 text-xs font-semibold rounded-md bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 transition">
+
+            <!-- Modal Body Content -->
+            <div class="p-5 overflow-y-auto flex-1 space-y-4">
+                <!-- Panel 1: Mengambil dari Data Dokumen Naskah di Program Ini -->
+                <div id="panel-source-program" class="space-y-3">
+                    <div class="relative">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                        <input
+                            type="text"
+                            id="search-program-docs-input"
+                            placeholder="Cari naskah penelitian yang ada di program ini..."
+                            class="w-full pl-8 pr-3 py-2 text-xs border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50/70 dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-hidden focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
+                        />
+                    </div>
+
+                    <div id="program-docs-list-container" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                        @if (isset($programDocuments) && count($programDocuments) > 0)
+                            @foreach ($programDocuments as $pDoc)
+                                <div
+                                    class="program-doc-item p-3 rounded-xl border border-gray-100 dark:border-gray-800 hover:border-indigo-300 dark:hover:border-indigo-600 bg-gray-50/70 dark:bg-gray-800/60 hover:bg-indigo-50/60 dark:hover:bg-indigo-950/40 transition flex items-center justify-between gap-3 cursor-pointer group"
+                                    data-uuid="{{ $pDoc->uuid }}"
+                                    data-title="{{ $pDoc->title }}"
+                                    role="button"
+                                    tabindex="0"
+                                >
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <div class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                                            <i class="fa-solid fa-file-lines text-xs"></i>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="text-xs font-bold text-gray-900 dark:text-gray-100 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                                                {{ $pDoc->title }}
+                                            </div>
+                                            <div class="text-[10px] text-gray-400 flex items-center gap-2 mt-0.5">
+                                                <span>Diperbarui {{ $pDoc->updated_at?->diffForHumans() ?? 'baru saja' }}</span>
+                                                <span>•</span>
+                                                <span class="font-mono">{{ substr($pDoc->uuid, 0, 8) }}...</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="btn-open-program-doc shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition flex items-center gap-1 cursor-pointer"
+                                        data-uuid="{{ $pDoc->uuid }}"
+                                        data-title="{{ $pDoc->title }}"
+                                    >
+                                        <span>Buka Naskah</span>
+                                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                                    </button>
+                                </div>
+                            @endforeach
+                        @else
+                            <div class="text-center py-8 px-4 text-gray-400 space-y-1">
+                                <i class="fa-solid fa-folder-open text-2xl text-gray-300 dark:text-gray-600"></i>
+                                <div class="text-xs font-semibold">Belum Ada Naskah di Program Ini</div>
+                                <p class="text-[11px]">Anda dapat membuat naskah baru di Panel Riset atau mengimpor berkas dari perangkat.</p>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="pt-2 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-[11px]">
+                        <span class="text-gray-500">Pilih salah satu naskah di atas untuk langsung membukanya di editor.</span>
+                        <a href="{{ route('panel.documents') }}" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                            Panel Naskah →
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Panel 2: Mengambil dari Perangkat Pengguna -->
+                <div id="panel-source-device" class="hidden space-y-4">
+                    <label for="local-file-input" class="border-2 border-dashed border-indigo-200 dark:border-indigo-900/60 hover:border-indigo-500 rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer bg-indigo-50/40 dark:bg-indigo-950/20 transition group">
+                        <svg class="w-12 h-12 text-indigo-500 group-hover:scale-110 transition duration-200 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                        <span class="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-1">Pilih Berkas dari Perangkat Anda</span>
+                        <span class="text-xs text-gray-500">Mendukung .docx, .doc, .md, .html, .txt, .json</span>
+                        <input type="file" id="local-file-input" class="hidden" accept=".docx,.doc,.md,.markdown,.html,.htm,.txt,.json" />
+                    </label>
+
+                    <!-- Sample template loader -->
+                    <div class="pt-3 border-t border-gray-100 dark:border-gray-800 space-y-2">
+                        <div class="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Atau Coba Contoh Naskah Terstruktur:</div>
+                        <button data-load-sample="skripsi" class="w-full px-3 py-2 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 hover:bg-indigo-100 transition flex items-center justify-between border border-indigo-200 dark:border-indigo-800 cursor-pointer">
+                            <span><i class="fa-solid fa-graduation-cap mr-1 text-indigo-500"></i> Naskah Skripsi / Penelitian (Format 4-4-3-3 cm, Sampul & Bab I)</span>
+                            <span>Muat →</span>
+                        </button>
+                        <button data-load-sample="report" class="w-full px-3 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-800 dark:bg-gray-800 dark:text-gray-200 hover:bg-gray-100 transition flex items-center justify-between border border-gray-200 dark:border-gray-700 cursor-pointer">
+                            <span><i class="fa-solid fa-file-lines mr-1 text-blue-500"></i> Laporan Riset & Tabel Matriks (Format Normal 2.54 cm)</span>
+                            <span>Muat →</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="p-4 bg-gray-50 dark:bg-gray-800/40 border-t border-gray-100 dark:border-gray-800 flex justify-end shrink-0">
+                <button data-close-modal class="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 transition cursor-pointer">
                     Tutup
                 </button>
             </div>

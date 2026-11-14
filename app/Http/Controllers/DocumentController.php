@@ -132,11 +132,16 @@ HTML;
         $this->aiStudioService->ensureDefaultProvidersExist();
         $aiProviders = AiProvider::active()->latest()->get();
 
+        $programDocuments = Document::latest('updated_at')
+            ->select(['id', 'uuid', 'title', 'restricted_mode', 'created_at', 'updated_at'])
+            ->get();
+
         return view('editor', [
             'initialTitle' => $defaultTitle,
             'initialContent' => $defaultContent,
             'initialStats' => $stats,
             'aiProviders' => $aiProviders,
+            'programDocuments' => $programDocuments,
         ]);
     }
 
@@ -283,6 +288,34 @@ HTML;
         return response()->json([
             'success' => true,
             'providers' => $providers,
+        ]);
+    }
+
+    /**
+     * Get list of research documents stored in the program.
+     */
+    public function getProgramDocuments(Request $request): JsonResponse
+    {
+        $query = Document::query();
+
+        if ($request->filled('q')) {
+            $searchTerm = trim($request->input('q'));
+            $words = preg_split('/\s+/', $searchTerm, -1, PREG_SPLIT_NO_EMPTY);
+            $query->where(function ($sub) use ($words) {
+                foreach ($words as $word) {
+                    $sub->where('title', 'like', "%{$word}%");
+                }
+            });
+        }
+
+        $documents = $query->latest('updated_at')
+            ->select(['id', 'uuid', 'title', 'restricted_mode', 'created_at', 'updated_at'])
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'count' => $documents->count(),
+            'documents' => $documents,
         ]);
     }
 

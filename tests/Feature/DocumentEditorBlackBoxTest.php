@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\AiProvider;
+use App\Models\Document;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 
 /*
 |--------------------------------------------------------------------------
@@ -1950,5 +1952,111 @@ test('black-box: xishie studio ai assistant processes request with selected prov
             'action' => 'continue',
             'provider' => $provider->name,
             'provider_uuid' => $provider->uuid,
+        ]);
+});
+
+test('black-box: xishie studio local document modal renders dual choices for program manuscripts and user device', function () {
+    $searchKey = 'StudioDoc'.uniqid();
+    $doc = Document::create([
+        'uuid' => (string) Str::uuid(),
+        'title' => "Riset Komputasi Edge {$searchKey}",
+        'content_html' => '<p>Konten riset komputasi edge.</p>',
+    ]);
+
+    $response = $this->get('/editor');
+    $response->assertStatus(200);
+
+    // Modal container
+    $response->assertSee('id="modal-open-file"', false);
+    $response->assertSee('Buka Dokumen Lokal di Xishie Studio', false);
+
+    // Choice 1: Dokumen Naskah Program Ini
+    $response->assertSee('id="tab-source-program"', false);
+    $response->assertSee('Naskah di Program Ini', false);
+    $response->assertSee('id="panel-source-program"', false);
+    $response->assertSee('id="search-program-docs-input"', false);
+    $response->assertSee('program-doc-item', false);
+    $response->assertSee('btn-open-program-doc', false);
+    $response->assertSee($doc->title, false);
+    $response->assertSee($doc->uuid, false);
+
+    // Choice 2: Dari Perangkat Pengguna
+    $response->assertSee('id="tab-source-device"', false);
+    $response->assertSee('Dari Perangkat Pengguna', false);
+    $response->assertSee('id="panel-source-device"', false);
+    $response->assertSee('id="local-file-input"', false);
+    $response->assertSee('Pilih Berkas dari Perangkat Anda', false);
+});
+
+test('black-box: api documents program-documents endpoint returns stored manuscripts with search query support', function () {
+    $tag = 'ProgDoc_'.uniqid();
+    $doc1 = Document::create([
+        'uuid' => (string) Str::uuid(),
+        'title' => "{$tag} Naskah Machine Learning",
+        'content_html' => '<p>Konten ML</p>',
+    ]);
+    $doc2 = Document::create([
+        'uuid' => (string) Str::uuid(),
+        'title' => "{$tag} Naskah Cyber Security",
+        'content_html' => '<p>Konten Security</p>',
+    ]);
+
+    // 1. Without filter: both returned
+    $response = $this->getJson("/api/documents/program-documents?q={$tag}");
+    $response->assertStatus(200)
+        ->assertJson([
+            'success' => true,
+            'count' => 2,
+        ])
+        ->assertJsonFragment(['uuid' => $doc1->uuid, 'title' => $doc1->title])
+        ->assertJsonFragment(['uuid' => $doc2->uuid, 'title' => $doc2->title]);
+
+    // 2. With specific search keyword
+    $resFiltered = $this->getJson('/api/documents/program-documents?q='.urlencode("{$tag} Machine"));
+    $resFiltered->assertStatus(200)
+        ->assertJson([
+            'success' => true,
+            'count' => 1,
+        ])
+        ->assertJsonFragment(['uuid' => $doc1->uuid]);
+});
+
+test('black-box: xishie studio editor loads selected program manuscript by uuid query parameter', function () {
+    $uuid = (string) Str::uuid();
+    $title = 'Naskah Uji Pilihan Program '.uniqid();
+    $content = '<p>Paragraf spesifik naskah yang dipilih dari program ini.</p>';
+
+    Document::create([
+        'uuid' => $uuid,
+        'title' => $title,
+        'content_html' => $content,
+    ]);
+
+    $response = $this->get("/editor?doc={$uuid}");
+    $response->assertStatus(200);
+    $response->assertSee($title, false);
+    $response->assertSee($content, false);
+});
+
+test('black-box: server show endpoint returns complete document content for dynamic modal loading', function () {
+    $uuid = (string) Str::uuid();
+    $title = 'Naskah Dynamic Modal '.uniqid();
+    $content = '<h3>Heading Naskah Dinamis</h3><p>Konten naskah terpilih untuk dimuat instan.</p>';
+
+    Document::create([
+        'uuid' => $uuid,
+        'title' => $title,
+        'content_html' => $content,
+    ]);
+
+    $response = $this->getJson("/api/documents/server/{$uuid}");
+    $response->assertStatus(200)
+        ->assertJson([
+            'success' => true,
+            'document' => [
+                'uuid' => $uuid,
+                'title' => $title,
+                'content_html' => $content,
+            ],
         ]);
 });

@@ -1684,6 +1684,63 @@ export class UiController {
 
         openFileBtns.forEach(b => b.addEventListener('click', () => this.openModal(openFileModal)));
 
+        // Source Choice Tabs (Program Ini vs Perangkat Pengguna)
+        const tabProgram = document.getElementById('tab-source-program');
+        const tabDevice = document.getElementById('tab-source-device');
+        const panelProgram = document.getElementById('panel-source-program');
+        const panelDevice = document.getElementById('panel-source-device');
+
+        if (tabProgram && tabDevice && panelProgram && panelDevice) {
+            tabProgram.addEventListener('click', () => {
+                tabProgram.className = 'source-tab-btn flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition cursor-pointer bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-300 shadow-xs';
+                tabDevice.className = 'source-tab-btn flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-300';
+                panelProgram.classList.remove('hidden');
+                panelDevice.classList.add('hidden');
+            });
+
+            tabDevice.addEventListener('click', () => {
+                tabDevice.className = 'source-tab-btn flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition cursor-pointer bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-300 shadow-xs';
+                tabProgram.className = 'source-tab-btn flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-300';
+                panelDevice.classList.remove('hidden');
+                panelProgram.classList.add('hidden');
+            });
+        }
+
+        // Program documents real-time search filtering
+        const searchProgramDocsInput = document.getElementById('search-program-docs-input');
+        if (searchProgramDocsInput) {
+            searchProgramDocsInput.addEventListener('input', (e) => {
+                const query = e.target.value.toLowerCase().trim();
+                const docItems = document.querySelectorAll('.program-doc-item');
+                docItems.forEach(item => {
+                    const title = (item.getAttribute('data-title') || '').toLowerCase();
+                    if (title.includes(query)) {
+                        item.classList.remove('hidden');
+                    } else {
+                        item.classList.add('hidden');
+                    }
+                });
+            });
+        }
+
+        // Program document selection triggers
+        document.querySelectorAll('.btn-open-program-doc').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const uuid = btn.getAttribute('data-uuid');
+                const title = btn.getAttribute('data-title') || 'Dokumen';
+                this.openProgramDocument(uuid, title);
+            });
+        });
+
+        document.querySelectorAll('.program-doc-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const uuid = item.getAttribute('data-uuid');
+                const title = item.getAttribute('data-title') || 'Dokumen';
+                this.openProgramDocument(uuid, title);
+            });
+        });
+
         if (fileInput) {
             fileInput.addEventListener('change', async (e) => {
                 if (e.target.files.length > 0) {
@@ -1979,6 +2036,51 @@ export class UiController {
             this.engine.setLineSpacing('1.5', false);
             this.engine.setContent(sampleHtml);
             this.showToast('Contoh Laporan Riset (Format Normal 2.54 cm) berhasil dimuat!');
+        }
+    }
+
+    async openProgramDocument(uuid, title = 'Dokumen') {
+        if (!uuid) return;
+        const openFileModal = document.getElementById('modal-open-file');
+        if (openFileModal) {
+            this.closeModal(openFileModal);
+        }
+        this.showToast(`Membuka naskah "${title}" dari data program...`);
+
+        try {
+            if (typeof fetch === 'function') {
+                const resp = await fetch(`/api/documents/server/${uuid}`, {
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data.success && data.document) {
+                        const targetTitle = data.document.title || title;
+                        const targetContent = data.document.content_html || '<p><br></p>';
+                        this.engine.setTitle(targetTitle);
+                        this.engine.setContent(targetContent);
+                        if (typeof window !== 'undefined' && window.history && window.location) {
+                            try {
+                                const url = new URL(window.location.href);
+                                url.searchParams.set('doc', uuid);
+                                window.history.pushState({}, '', url.toString());
+                            } catch (e) {}
+                        }
+                        this.showToast(`Naskah "${targetTitle}" berhasil dibuka di Xishie Studio.`);
+                        return data.document;
+                    }
+                }
+            }
+        } catch (err) {
+            console.warn('Gagal memuat dokumen via API langsung:', err);
+        }
+
+        // Fallback: navigate with browser location
+        if (typeof window !== 'undefined' && window.location) {
+            window.location.href = `/editor?doc=${uuid}`;
         }
     }
 
