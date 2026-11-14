@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\AuditEvent;
 use App\Models\Document;
 use App\Models\DocumentVersion;
+use App\Services\DocumentModelService;
+use App\Services\DocumentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,6 +15,14 @@ use Illuminate\View\View;
 
 class PanelController extends Controller
 {
+    public function __construct(
+        protected ?DocumentService $documentService = null,
+        protected ?DocumentModelService $documentModelService = null,
+    ) {
+        $this->documentService = $documentService ?? app(DocumentService::class);
+        $this->documentModelService = $documentModelService ?? app(DocumentModelService::class);
+    }
+
     /**
      * Display the main Panel Dashboard view with research metrics and recent activity.
      */
@@ -75,63 +85,104 @@ class PanelController extends Controller
     }
 
     /**
-     * Create a new research document and redirect to editor.
+     * Create a new research document or import from local computer, and redirect to editor.
      */
     public function storeDocument(Request $request): RedirectResponse|JsonResponse
     {
-        $request->validate([
-            'title' => ['required', 'string', 'max:255'],
+        $hasFile = $request->hasFile('file');
+
+        $rules = [
             'template' => ['nullable', 'string', 'in:journal,thesis,proposal,blank'],
             'restricted_mode' => ['nullable', 'string', 'in:none,read_only,comments_only'],
-        ]);
+        ];
 
-        $title = trim($request->input('title'));
-        $template = $request->input('template', 'journal');
+        if ($hasFile) {
+            $rules['file'] = ['required', 'file', 'max:20480'];
+            $rules['title'] = ['nullable', 'string', 'max:255'];
+            $rules['import_title'] = ['nullable', 'string', 'max:255'];
+        } else {
+            $rules['title'] = ['required', 'string', 'max:255'];
+        }
+
+        $request->validate($rules);
+
         $restrictedMode = $request->input('restricted_mode', 'none');
+        $template = $request->input('template', 'journal');
 
-        $initialContent = match ($template) {
-            'thesis' => $this->getThesisTemplate($title),
-            'proposal' => $this->getProposalTemplate($title),
-            'blank' => "<p>Mulai menulis draf naskah {$title} di sini...</p>",
-            default => $this->getJournalTemplate($title),
-        };
+        if ($hasFile) {
+            $uploadedFile = $request->file('file');
+            $originalName = $uploadedFile->getClientOriginalName();
+            $parsed = $this->documentService->parseFile($uploadedFile, $originalName);
+
+            $rawTitle = $request->input('title') ?: $request->input('import_title');
+            if (empty($rawTitle)) {
+                $rawTitle = ! empty($parsed['title']) ? $parsed['title'] : pathinfo($originalName, PATHINFO_FILENAME);
+            }
+            $title = trim($rawTitle);
+            $contentHtml = $parsed['content_html'] ?? '<p>Konten naskah berhasil diimpor.</p>';
+            $modelJson = $this->documentModelService->htmlToModel($contentHtml, $title);
+            $changeSummary = "Impor naskah dari komputer lokal: {$originalName}";
+            $auditDetails = [
+                'source' => 'local_import',
+                'original_name' => $originalName,
+                'format' => $parsed['format'] ?? null,
+                'file_size' => $uploadedFile->getSize(),
+                'title' => $title,
+            ];
+            $successMessage = "Naskah \"{$title}\" dari komputer lokal berhasil diimpor ke sistem.";
+        } else {
+            $title = trim($request->input('title'));
+            $contentHtml = match ($template) {
+                'thesis' => $this->getThesisTemplate($title),
+                'proposal' => $this->getProposalTemplate($title),
+                'blank' => "<p>Mulai menulis draf naskah {$title} di sini...</p>",
+                default => $this->getJournalTemplate($title),
+            };
+            $modelJson = $this->documentModelService->htmlToModel($contentHtml, $title);
+            $changeSummary = 'Inisiasi draf naskah awal via Panel Riset';
+            $auditDetails = ['template' => $template, 'title' => $title, 'source' => 'template'];
+            $successMessage = "Dokumen {$title} berhasil dibuat.";
+        }
 
         $document = Document::create([
             'uuid' => (string) Str::uuid(),
             'title' => $title,
-            'content_html' => $initialContent,
+            'content_html' => $contentHtml,
+            'model_json' => $modelJson,
             'restricted_mode' => $restrictedMode,
             'current_version' => 1,
         ]);
 
-        // Create initial snapshot version
+        // Create initial snapshot version in system database
         DocumentVersion::create([
             'document_id' => $document->id,
             'version_number' => 1,
             'title' => $title,
-            'content_html' => $initialContent,
+            'content_html' => $contentHtml,
+            'model_json' => $modelJson,
             'author' => 'Dr. Peneliti (Penulis Utama)',
-            'change_summary' => 'Inisiasi draf naskah awal via Panel Riset',
+            'change_summary' => $changeSummary,
         ]);
 
-        // Log audit event
+        // Log audit event in system database
         AuditEvent::create([
             'document_id' => $document->id,
-            'event_type' => 'document_created',
+            'event_type' => $hasFile ? 'document_imported' : 'document_created',
             'actor' => 'Dr. Peneliti',
-            'details' => ['template' => $template, 'title' => $title],
+            'details' => $auditDetails,
             'ip_address' => $request->ip(),
         ]);
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'document' => $document,
+                'document' => $document->load('versions'),
                 'redirect_url' => url("/editor?doc={$document->uuid}"),
+                'message' => $successMessage,
             ]);
         }
 
-        return redirect("/editor?doc={$document->uuid}")->with('success', "Dokumen {$title} berhasil dibuat.");
+        return redirect("/editor?doc={$document->uuid}")->with('success', $successMessage);
     }
 
     /**

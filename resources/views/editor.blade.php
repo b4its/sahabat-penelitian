@@ -19,6 +19,7 @@
                 }
             } catch (e) {}
         })();
+        window.currentDocUuid = @json($activeDoc?->uuid ?? request('doc') ?? null);
     </script>
 
     @fonts
@@ -2232,6 +2233,36 @@
                 <label class="text-gray-300 text-[11px]" for="image-offset-y">Y</label>
                 <input id="image-offset-y" type="number" min="0" step="1" class="w-14 bg-gray-800 rounded px-1 text-[11px]" title="Posisi vertikal dalam piksel (mode bebas)">
             </div>
+
+            <!-- New Manuscript Setup & Local Import Banner -->
+            @if(request('new') || request('imported') || (isset($activeDoc) && $activeDoc->created_at && $activeDoc->created_at->diffInMinutes() < 120))
+            <div id="new-manuscript-import-banner" class="w-full max-w-[210mm] mb-4 bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 dark:from-slate-800/90 dark:via-indigo-950/40 dark:to-slate-800/90 border border-blue-200 dark:border-blue-800 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs no-print transition">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <i class="fa-solid fa-file-circle-plus text-sm"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-blue-900 dark:text-blue-200 text-xs flex items-center gap-2">
+                            <span>Naskah Baru Berhasil Dibuat</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] bg-blue-100 dark:bg-blue-900/80 text-blue-700 dark:text-blue-300 font-semibold">Tersimpan di Sistem</span>
+                        </h4>
+                        <p class="text-blue-700 dark:text-blue-300 text-[11px] mt-0.5">
+                            Mulai menulis draf atau impor naskah riset dari komputer lokal (.docx, .doc, .md, .html, .txt, .json). Seluruh isi dan informasi naskah otomatis masuk ke sistem program.
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                    <label for="banner-import-local-input" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow-xs cursor-pointer flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-file-arrow-up"></i>
+                        <span>Impor Berkas Lokal</span>
+                    </label>
+                    <input type="file" id="banner-import-local-input" class="hidden" accept=".docx,.doc,.md,.markdown,.html,.htm,.txt,.json" />
+                    <button type="button" onclick="document.getElementById('new-manuscript-import-banner')?.remove()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer" title="Tutup">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            @endif
 
             <!-- Local File Auto-Adaptation Banner -->
             <div id="document-adaptation-banner" class="hidden w-full max-w-[210mm] mb-4 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/60 dark:to-purple-950/60 border border-indigo-200 dark:border-indigo-800 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs no-print transition">

@@ -1746,10 +1746,23 @@ export class UiController {
                 if (e.target.files.length > 0) {
                     const file = e.target.files[0];
                     this.closeModal(openFileModal);
-                    this.showToast(`Membaca ${file.name} dan menyelaraskan format...`);
                     try {
-                        const res = await this.engine.loadLocalFile(file);
-                        this.showToast(res.message);
+                        await this.importLocalFileToSystem(file);
+                    } catch (err) {
+                        this.showToast('Gagal memuat dokumen: ' + err.message, 'error');
+                    }
+                }
+            });
+        }
+
+        // Direct import from new manuscript banner
+        const bannerImportInput = document.getElementById('banner-import-local-input');
+        if (bannerImportInput) {
+            bannerImportInput.addEventListener('change', async (e) => {
+                if (e.target.files.length > 0) {
+                    const file = e.target.files[0];
+                    try {
+                        await this.importLocalFileToSystem(file);
                     } catch (err) {
                         this.showToast('Gagal memuat dokumen: ' + err.message, 'error');
                     }
@@ -2036,6 +2049,93 @@ export class UiController {
             this.engine.setLineSpacing('1.5', false);
             this.engine.setContent(sampleHtml);
             this.showToast('Contoh Laporan Riset (Format Normal 2.54 cm) berhasil dimuat!');
+        }
+    }
+
+    async importLocalFileToSystem(file) {
+        if (!file) return null;
+
+        this.showToast(`Mengimpor "${file.name}" dari komputer lokal ke sistem...`);
+
+        // Check active document UUID
+        let currentUuid = null;
+        if (typeof window !== 'undefined') {
+            currentUuid = window.currentDocUuid || (new URLSearchParams(window.location.search)).get('doc');
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const csrfToken = (typeof document !== 'undefined')
+            ? document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+            : null;
+
+        const headers = {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+        };
+
+        const targetEndpoint = currentUuid
+            ? `/api/documents/server/${currentUuid}/import-local`
+            : '/api/documents/server/import-new';
+
+        try {
+            if (typeof fetch === 'function') {
+                const resp = await fetch(targetEndpoint, {
+                    method: 'POST',
+                    headers,
+                    body: formData,
+                });
+
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data.success) {
+                        if (data.title && this.engine.setTitle) {
+                            this.engine.setTitle(data.title);
+                        }
+                        if (data.content_html && this.engine.setContent) {
+                            this.engine.setContent(data.content_html);
+                        }
+                        if (data.format && this.engine.setFormatBadge) {
+                            this.engine.setFormatBadge(data.format);
+                        }
+                        if (data.document?.uuid) {
+                            if (typeof window !== 'undefined') {
+                                window.currentDocUuid = data.document.uuid;
+                                if (window.history && window.location) {
+                                    try {
+                                        const url = new URL(window.location.href);
+                                        url.searchParams.set('doc', data.document.uuid);
+                                        window.history.pushState({}, '', url.toString());
+                                    } catch (e) {}
+                                }
+                            }
+                        }
+
+                        // Remove initial banner if present
+                        const banner = document.getElementById('new-manuscript-import-banner');
+                        if (banner) banner.remove();
+
+                        this.showToast(data.message || `Naskah "${data.title}" berhasil diimpor dan disimpan ke sistem!`, 'success');
+                        return data;
+                    }
+                }
+            }
+        } catch (netErr) {
+            console.warn('Gagal menyimpan impor via backend endpoint, beralih ke engine:', netErr);
+        }
+
+        // Fallback: local engine load if backend request fails or offline
+        try {
+            const res = await this.engine.loadLocalFile(file);
+            const banner = document.getElementById('new-manuscript-import-banner');
+            if (banner) banner.remove();
+            this.showToast(res.message);
+            return res;
+        } catch (err) {
+            this.showToast('Gagal memuat dokumen: ' + err.message, 'error');
+            throw err;
         }
     }
 

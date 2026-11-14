@@ -117,10 +117,21 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 shrink-0">
             <button
                 type="button"
-                onclick="openCreateDocumentModal()"
+                onclick="openCreateDocumentModal('import')"
+                class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/80 border border-blue-200 dark:border-blue-800 transition-all flex items-center gap-2 cursor-pointer shadow-xs"
+                title="Impor naskah langsung dari komputer lokal Anda"
+            >
+                <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <span>Impor Naskah Lokal</span>
+            </button>
+            <button
+                type="button"
+                onclick="openCreateDocumentModal('template')"
                 class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-sm shadow-blue-500/25 transition-all transform hover:-translate-y-0.5 flex items-center gap-2 cursor-pointer"
             >
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -531,9 +542,14 @@
                             Reset Pencarian
                         </a>
                     @else
-                        <button type="button" onclick="openCreateDocumentModal()" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700">
-                            Buat Naskah Baru
-                        </button>
+                        <div class="flex items-center justify-center gap-2">
+                            <button type="button" onclick="openCreateDocumentModal('import')" class="px-4 py-2.5 rounded-xl text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 border border-blue-200 dark:border-blue-800 transition">
+                                Impor Berkas Lokal
+                            </button>
+                            <button type="button" onclick="openCreateDocumentModal('template')" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/25">
+                                Buat Naskah Baru
+                            </button>
+                        </div>
                     @endif
                 </div>
             </div>

@@ -84,7 +84,9 @@ Route::prefix('api/documents')->name('documents.')->group(function () {
 
     // Server Collaboration & Versions (W09 & W10)
     Route::post('/server/create', [DocumentController::class, 'createServerDocument'])->name('server.create');
+    Route::post('/server/import-new', [DocumentController::class, 'importNewDocument'])->name('server.import-new');
     Route::get('/server/{uuid}', [DocumentController::class, 'getServerDocument'])->name('server.show');
+    Route::post('/server/{uuid}/import-local', [DocumentController::class, 'importLocalToDocument'])->name('server.import-local');
     Route::get('/server/{uuid}/versions', [DocumentController::class, 'listVersions'])->name('server.versions');
     Route::post('/server/{uuid}/versions', [DocumentController::class, 'createVersion'])->name('server.versions.create');
     Route::post('/server/{uuid}/versions/{version}/restore', [DocumentController::class, 'restoreVersion'])->name('server.versions.restore');

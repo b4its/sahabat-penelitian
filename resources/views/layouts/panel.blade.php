@@ -474,7 +474,7 @@
     </div>
 
     <!-- ========================================================================= -->
-    <!-- MODAL: BUAT NASKAH PENELITIAN BARU                                        -->
+    <!-- MODAL: BUAT NASKAH PENELITIAN BARU / IMPOR DARI LOKAL                      -->
     <!-- ========================================================================= -->
     <div id="modal-create-document" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs hidden transition-opacity overflow-y-auto">
         <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-blue-200 dark:border-blue-900/60 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto my-auto">
@@ -487,47 +487,129 @@
                     </div>
                     <div>
                         <h3 class="text-base font-bold text-slate-900 dark:text-white">Buat Naskah Riset Baru</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Pilih judul dan templat awal naskah Anda.</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Pilih draf templat atau impor naskah langsung dari komputer lokal.</p>
                     </div>
                 </div>
-                <button type="button" onclick="closeCreateDocumentModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg">&times;</button>
+                <button type="button" onclick="closeCreateDocumentModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer">&times;</button>
             </div>
 
-            <form action="{{ route('panel.documents.store') }}" method="POST" class="space-y-4">
+            <!-- Tab Mode Switcher -->
+            <div class="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60">
+                <button
+                    type="button"
+                    id="tab-mode-template"
+                    onclick="switchCreateDocMode('template')"
+                    class="flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs cursor-pointer"
+                >
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span>Templat Naskah</span>
+                </button>
+                <button
+                    type="button"
+                    id="tab-mode-import"
+                    onclick="switchCreateDocMode('import')"
+                    class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-300 cursor-pointer"
+                >
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                    <span>Impor Komputer Lokal</span>
+                </button>
+            </div>
+
+            <form id="form-create-document" action="{{ route('panel.documents.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                 @csrf
-                <div>
-                    <label for="doc-title" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                        Judul Naskah / Artikel:
-                    </label>
-                    <input
-                        type="text"
-                        name="title"
-                        id="doc-title"
-                        required
-                        placeholder="Contoh: Analisis Kinerja Jaringan Syaraf Tiruan pada Citra Satelit"
-                        class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
+                <input type="hidden" name="creation_mode" id="doc-creation-mode" value="template">
+
+                <!-- PANEL 1: Mode Draf Templat Baru -->
+                <div id="section-mode-template" class="space-y-4">
+                    <div>
+                        <label for="doc-title" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            Judul Naskah / Artikel:
+                        </label>
+                        <input
+                            type="text"
+                            name="title"
+                            id="doc-title"
+                            required
+                            placeholder="Contoh: Analisis Kinerja Jaringan Syaraf Tiruan pada Citra Satelit"
+                            class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                    </div>
+
+                    <div>
+                        <label for="doc-template" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            Format Templat Naskah:
+                        </label>
+                        <select
+                            name="template"
+                            id="doc-template"
+                            class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                            <option value="journal">Artikel Jurnal Ilmiah (IMRAD SINTA / Scopus)</option>
+                            <option value="thesis">Skripsi / Tesis / Disertasi Pascasarjana</option>
+                            <option value="proposal">Proposal Penelitian Hibah Riset</option>
+                            <option value="blank">Dokumen Kosong (Blank Sheet)</option>
+                        </select>
+                    </div>
                 </div>
 
-                <div>
-                    <label for="doc-template" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                        Format Templat Naskah:
-                    </label>
-                    <select
-                        name="template"
-                        id="doc-template"
-                        class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                        <option value="journal">Artikel Jurnal Ilmiah (IMRAD SINTA / Scopus)</option>
-                        <option value="thesis">Skripsi / Tesis / Disertasi Pascasarjana</option>
-                        <option value="proposal">Proposal Penelitian Hibah Riset</option>
-                        <option value="blank">Dokumen Kosong (Blank Sheet)</option>
-                    </select>
+                <!-- PANEL 2: Mode Impor Berkas Lokal -->
+                <div id="section-mode-import" class="hidden space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            Pilih Berkas Naskah dari Perangkat Lokal:
+                        </label>
+                        <label for="create-doc-file-input" class="border-2 border-dashed border-blue-200 dark:border-blue-800 hover:border-blue-500 dark:hover:border-blue-500 rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer bg-blue-50/40 dark:bg-blue-950/20 transition group">
+                            <svg class="w-10 h-10 text-blue-500 group-hover:scale-110 transition duration-200 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                            </svg>
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">Klik atau seret berkas naskah ke sini</span>
+                            <span class="text-[11px] text-slate-500 dark:text-slate-400">Mendukung .docx, .doc, .md, .markdown, .html, .txt, .json</span>
+                            <input type="file" id="create-doc-file-input" name="file" class="hidden" accept=".docx,.doc,.md,.markdown,.html,.htm,.txt,.json" />
+                        </label>
+                        <div id="import-file-badge" class="hidden mt-2 p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/80 flex items-center justify-between">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-6 h-6 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs shrink-0">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                </span>
+                                <span id="import-file-name" class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate"></span>
+                                <span id="import-file-size" class="text-[10px] text-slate-500 shrink-0"></span>
+                            </div>
+                            <button type="button" id="btn-clear-imported-file" class="text-slate-400 hover:text-red-500 text-xs px-1.5 cursor-pointer">&times;</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="import-title-override" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            Judul Naskah (Otomatis dari berkas jika kosong):
+                        </label>
+                        <input
+                            type="text"
+                            name="import_title"
+                            id="import-title-override"
+                            placeholder="Biarkan kosong untuk menggunakan judul dari berkas"
+                            class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 text-[11px] text-blue-700 dark:text-blue-300 space-y-1">
+                        <div class="font-bold flex items-center gap-1.5">
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span>Integrasi Sistem Otomatis:</span>
+                        </div>
+                        <p class="leading-relaxed">
+                            Seluruh isi teks, hierarki judul bab/subbab, tabel, dan metadata dari berkas lokal pengguna akan otomatis masuk ke database sistem naskah serta tercatat dalam riwayat versi pertama.
+                        </p>
+                    </div>
                 </div>
 
+                <!-- Hak Akses Bersama -->
                 <div>
                     <label for="doc-protection" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                        Mode Hak Akses Awal:
+                        Mode Hak Akses Naskah:
                     </label>
                     <select
                         name="restricted_mode"
@@ -544,15 +626,16 @@
                     <button
                         type="button"
                         onclick="closeCreateDocumentModal()"
-                        class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                     >
                         Batal
                     </button>
                     <button
                         type="submit"
-                        class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-md shadow-blue-500/25"
+                        id="btn-submit-create-doc"
+                        class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-md shadow-blue-500/25 cursor-pointer flex items-center gap-2"
                     >
-                        Buat &amp; Buka di Editor
+                        <span id="btn-submit-create-label">Buat &amp; Buka di Editor</span>
                     </button>
                 </div>
             </form>
@@ -789,12 +872,88 @@
                     }
                 });
             }
+
+            const fileInput = document.getElementById('create-doc-file-input');
+            const fileBadge = document.getElementById('import-file-badge');
+            const fileNameEl = document.getElementById('import-file-name');
+            const fileSizeEl = document.getElementById('import-file-size');
+            const clearFileBtn = document.getElementById('btn-clear-imported-file');
+            const importTitleInput = document.getElementById('import-title-override');
+            const docTitleInput = document.getElementById('doc-title');
+
+            if (fileInput) {
+                fileInput.addEventListener('change', (e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                        const file = e.target.files[0];
+                        if (fileBadge && fileNameEl && fileSizeEl) {
+                            fileNameEl.textContent = file.name;
+                            const sizeKb = (file.size / 1024).toFixed(1);
+                            fileSizeEl.textContent = sizeKb > 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
+                            fileBadge.classList.remove('hidden');
+                        }
+                        const baseName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
+                        if (importTitleInput && !importTitleInput.value) {
+                            importTitleInput.placeholder = baseName;
+                        }
+                        if (docTitleInput && !docTitleInput.value) {
+                            docTitleInput.value = baseName;
+                        }
+                    }
+                });
+            }
+
+            if (clearFileBtn && fileInput && fileBadge) {
+                clearFileBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    fileInput.value = '';
+                    fileBadge.classList.add('hidden');
+                });
+            }
         });
 
         // Global Modal Helpers
-        function openCreateDocumentModal() {
+        function switchCreateDocMode(mode) {
+            const tabTemplate = document.getElementById('tab-mode-template');
+            const tabImport = document.getElementById('tab-mode-import');
+            const secTemplate = document.getElementById('section-mode-template');
+            const secImport = document.getElementById('section-mode-import');
+            const modeInput = document.getElementById('doc-creation-mode');
+            const docTitle = document.getElementById('doc-title');
+            const submitLabel = document.getElementById('btn-submit-create-label');
+
+            if (modeInput) modeInput.value = mode;
+
+            if (mode === 'import') {
+                if (tabImport) {
+                    tabImport.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs cursor-pointer';
+                }
+                if (tabTemplate) {
+                    tabTemplate.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-300 cursor-pointer';
+                }
+                if (secTemplate) secTemplate.classList.add('hidden');
+                if (secImport) secImport.classList.remove('hidden');
+                if (docTitle) docTitle.removeAttribute('required');
+                if (submitLabel) submitLabel.textContent = 'Impor & Simpan ke Sistem';
+            } else {
+                if (tabTemplate) {
+                    tabTemplate.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs cursor-pointer';
+                }
+                if (tabImport) {
+                    tabImport.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-300 cursor-pointer';
+                }
+                if (secTemplate) secTemplate.classList.remove('hidden');
+                if (secImport) secImport.classList.add('hidden');
+                if (docTitle) docTitle.setAttribute('required', 'required');
+                if (submitLabel) submitLabel.textContent = 'Buat & Buka di Editor';
+            }
+        }
+
+        function openCreateDocumentModal(defaultMode = 'template') {
             const modal = document.getElementById('modal-create-document');
-            if (modal) modal.classList.remove('hidden');
+            if (modal) {
+                modal.classList.remove('hidden');
+                switchCreateDocMode(defaultMode);
+            }
         }
 
         function closeCreateDocumentModal() {

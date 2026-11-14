@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\AiProvider;
+use App\Models\AuditEvent;
 use App\Models\Document;
+use App\Models\DocumentVersion;
 use App\Services\AiService;
 use App\Services\AiStudioService;
 use App\Services\CitationService;
@@ -19,6 +21,7 @@ use App\Services\TocService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class DocumentController extends Controller
@@ -117,9 +120,11 @@ class DocumentController extends Controller
 <p>Sistem ini memberikan fleksibilitas penuh bagi pengguna untuk memuat dokumen lokal dalam format apa pun, memodifikasinya dengan presisi tinggi, dan mengekspornya kembali dalam bentuk Word (.docx), PDF cetak, Markdown, maupun berkas mandiri lainnya.</p>
 HTML;
 
+        $activeDoc = null;
         if ($request->filled('doc')) {
             $doc = Document::where('uuid', $request->query('doc'))->first();
             if ($doc) {
+                $activeDoc = $doc;
                 $defaultTitle = $doc->title;
                 if (! empty($doc->content_html)) {
                     $defaultContent = $doc->content_html;
@@ -142,6 +147,8 @@ HTML;
             'initialStats' => $stats,
             'aiProviders' => $aiProviders,
             'programDocuments' => $programDocuments,
+            'activeDoc' => $activeDoc,
+            'isNew' => $request->has('new') || $request->has('imported'),
         ]);
     }
 
@@ -150,6 +157,14 @@ HTML;
      */
     public function import(Request $request): JsonResponse
     {
+        if ($request->filled('doc_uuid')) {
+            return $this->importLocalToDocument($request, $request->input('doc_uuid'));
+        }
+
+        if ($request->boolean('save_to_program')) {
+            return $this->importNewDocument($request);
+        }
+
         if ($request->hasFile('file')) {
             $request->validate([
                 'file' => ['required', 'file', 'max:20480'], // max 20MB
@@ -178,6 +193,168 @@ HTML;
             'success' => false,
             'message' => 'Berkas atau konten tidak ditemukan untuk diimpor.',
         ], 422);
+    }
+
+    /**
+     * Import a local manuscript file directly into an existing document,
+     * persisting content, structure, versions, and audit trail into the program database.
+     */
+    public function importLocalToDocument(Request $request, string $uuid): JsonResponse
+    {
+        $document = Document::where('uuid', $uuid)->firstOrFail();
+
+        $originalName = 'dokumen_lokal.docx';
+        if ($request->hasFile('file')) {
+            $request->validate([
+                'file' => ['required', 'file', 'max:20480'],
+            ]);
+            $file = $request->file('file');
+            $originalName = $file->getClientOriginalName();
+            $result = $this->documentService->parseFile($file, $originalName);
+        } elseif ($request->filled('raw_content') || $request->filled('content_html')) {
+            $content = $request->input('content_html', $request->input('raw_content'));
+            $originalName = $request->input('filename', 'dokumen_lokal.txt');
+            $result = $this->documentService->parseFile($content, $originalName);
+        } else {
+            return response()->json([
+                'success' => false,
+                'message' => 'Berkas atau konten lokal tidak ditemukan untuk diimpor.',
+            ], 422);
+        }
+
+        $title = $request->input('title') ?: ($result['title'] ?? pathinfo($originalName, PATHINFO_FILENAME));
+        $contentHtml = $result['content_html'] ?? '<p>Konten naskah berhasil diimpor.</p>';
+        $modelJson = $this->documentModelService->htmlToModel($contentHtml, $title);
+
+        $newVersionNumber = $document->current_version + 1;
+
+        $document->update([
+            'title' => $title,
+            'content_html' => $contentHtml,
+            'model_json' => $modelJson,
+            'current_version' => $newVersionNumber,
+        ]);
+
+        // Create new snapshot version in program database
+        $version = DocumentVersion::create([
+            'document_id' => $document->id,
+            'version_number' => $newVersionNumber,
+            'title' => $title,
+            'content_html' => $contentHtml,
+            'model_json' => $modelJson,
+            'author' => 'Dr. Peneliti (Penulis Utama)',
+            'change_summary' => "Impor naskah dari komputer lokal: {$originalName}",
+        ]);
+
+        // Create audit event in program database
+        AuditEvent::create([
+            'document_id' => $document->id,
+            'event_type' => 'document_imported',
+            'actor' => 'Dr. Peneliti',
+            'details' => [
+                'source' => 'local_import',
+                'original_name' => $originalName,
+                'version' => $newVersionNumber,
+                'format' => $result['format'] ?? null,
+                'stats' => $result['stats'] ?? null,
+                'headings_count' => count($result['headings'] ?? []),
+            ],
+            'ip_address' => $request->ip(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Naskah \"{$title}\" dari komputer lokal berhasil diimpor dan disimpan ke dalam sistem program.",
+            'document' => $document->fresh(['versions']),
+            'version' => $version,
+            'title' => $title,
+            'content_html' => $contentHtml,
+            'format' => $result['format'] ?? null,
+            'stats' => $result['stats'] ?? null,
+            'headings' => $result['headings'] ?? [],
+            'header_text' => $result['header_text'] ?? '',
+            'footer_text' => $result['footer_text'] ?? '',
+            'different_first_page' => $result['different_first_page'] ?? false,
+            'default_font_family' => $result['default_font_family'] ?? null,
+            'page_setup' => $result['page_setup'] ?? null,
+        ]);
+    }
+
+    /**
+     * Import a local manuscript file to create a brand new document in the program database.
+     */
+    public function importNewDocument(Request $request): JsonResponse
+    {
+        $originalName = 'dokumen_baru.docx';
+        if ($request->hasFile('file')) {
+            $request->validate([
+                'file' => ['required', 'file', 'max:20480'],
+            ]);
+            $file = $request->file('file');
+            $originalName = $file->getClientOriginalName();
+            $result = $this->documentService->parseFile($file, $originalName);
+        } elseif ($request->filled('raw_content') || $request->filled('content_html')) {
+            $content = $request->input('content_html', $request->input('raw_content'));
+            $originalName = $request->input('filename', 'dokumen_baru.txt');
+            $result = $this->documentService->parseFile($content, $originalName);
+        } else {
+            return response()->json([
+                'success' => false,
+                'message' => 'Berkas atau konten lokal tidak ditemukan untuk diimpor.',
+            ], 422);
+        }
+
+        $title = $request->input('title') ?: ($result['title'] ?? pathinfo($originalName, PATHINFO_FILENAME));
+        $contentHtml = $result['content_html'] ?? '<p>Konten naskah berhasil diimpor.</p>';
+        $modelJson = $this->documentModelService->htmlToModel($contentHtml, $title);
+        $restrictedMode = $request->input('restricted_mode', 'none');
+
+        $document = Document::create([
+            'uuid' => (string) Str::uuid(),
+            'title' => $title,
+            'content_html' => $contentHtml,
+            'model_json' => $modelJson,
+            'restricted_mode' => $restrictedMode,
+            'current_version' => 1,
+        ]);
+
+        $version = DocumentVersion::create([
+            'document_id' => $document->id,
+            'version_number' => 1,
+            'title' => $title,
+            'content_html' => $contentHtml,
+            'model_json' => $modelJson,
+            'author' => 'Dr. Peneliti (Penulis Utama)',
+            'change_summary' => "Impor naskah awal dari komputer lokal: {$originalName}",
+        ]);
+
+        AuditEvent::create([
+            'document_id' => $document->id,
+            'event_type' => 'document_created',
+            'actor' => 'Dr. Peneliti',
+            'details' => [
+                'source' => 'local_import',
+                'original_name' => $originalName,
+                'format' => $result['format'] ?? null,
+                'stats' => $result['stats'] ?? null,
+            ],
+            'ip_address' => $request->ip(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Naskah \"{$title}\" dari komputer lokal berhasil dimasukkan ke sistem program.",
+            'document' => $document->load('versions'),
+            'version' => $version,
+            'redirect_url' => url("/editor?doc={$document->uuid}&imported=1"),
+            'title' => $title,
+            'content_html' => $contentHtml,
+            'format' => $result['format'] ?? null,
+            'stats' => $result['stats'] ?? null,
+            'headings' => $result['headings'] ?? [],
+            'header_text' => $result['header_text'] ?? '',
+            'footer_text' => $result['footer_text'] ?? '',
+        ], 201);
     }
 
     /**
