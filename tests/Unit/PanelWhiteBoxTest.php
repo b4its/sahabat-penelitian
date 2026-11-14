@@ -300,4 +300,108 @@ class PanelWhiteBoxTest extends TestCase
             ->first();
         $this->assertNotNull($audit);
     }
+
+    /**
+     * White-box: allDocumentUuids returns all document UUIDs and titles in JsonResponse.
+     */
+    public function test_white_box_all_document_uuids_endpoint_logic(): void
+    {
+        $prefix = 'AllUuidsTest_'.uniqid();
+        $doc1 = Document::create([
+            'uuid' => (string) Str::uuid(),
+            'title' => "{$prefix} Riset Bioteknologi 1",
+            'content_html' => '<p>Konten 1</p>',
+            'restricted_mode' => 'none',
+        ]);
+        $doc2 = Document::create([
+            'uuid' => (string) Str::uuid(),
+            'title' => "{$prefix} Riset Nanoteknologi 2",
+            'content_html' => '<p>Konten 2</p>',
+            'restricted_mode' => 'read_only',
+        ]);
+
+        // 1. Without filter (matches both)
+        $request = Request::create('/panel/documents/all-uuids', 'GET', [
+            'q' => $prefix,
+        ]);
+        $response = $this->controller->allDocumentUuids($request);
+
+        $this->assertInstanceOf(JsonResponse::class, $response);
+        $data = $response->getData(true);
+        $this->assertTrue($data['success']);
+        $this->assertEquals(2, $data['total']);
+        $uuids = array_column($data['documents'], 'uuid');
+        $this->assertContains($doc1->uuid, $uuids);
+        $this->assertContains($doc2->uuid, $uuids);
+
+        // 2. With status filter 'protected'
+        $requestProtected = Request::create('/panel/documents/all-uuids', 'GET', [
+            'q' => $prefix,
+            'status' => 'protected',
+        ]);
+        $resProtected = $this->controller->allDocumentUuids($requestProtected);
+        $dataProtected = $resProtected->getData(true);
+        $this->assertEquals(1, $dataProtected['total']);
+        $this->assertEquals($doc2->uuid, $dataProtected['documents'][0]['uuid']);
+    }
+
+    /**
+     * White-box: bulkCloneDocuments duplicates all records when select_all_scope is all_records.
+     */
+    public function test_white_box_bulk_clone_all_records_scope(): void
+    {
+        $prefix = 'BulkAllClone_'.uniqid();
+        $doc1 = Document::create([
+            'uuid' => (string) Str::uuid(),
+            'title' => "{$prefix} Naskah Alpha",
+            'content_html' => '<p>Konten Alpha</p>',
+        ]);
+        $doc2 = Document::create([
+            'uuid' => (string) Str::uuid(),
+            'title' => "{$prefix} Naskah Beta",
+            'content_html' => '<p>Konten Beta</p>',
+        ]);
+
+        $request = Request::create('/panel/documents/bulk-clone', 'POST', [
+            'select_all_scope' => 'all_records',
+            'query_q' => $prefix,
+        ]);
+        $request->setLaravelSession(session()->driver());
+
+        $response = $this->controller->bulkCloneDocuments($request);
+
+        $this->assertInstanceOf(RedirectResponse::class, $response);
+        $this->assertDatabaseHas('documents', ['title' => "(Salinan) {$doc1->title}"]);
+        $this->assertDatabaseHas('documents', ['title' => "(Salinan) {$doc2->title}"]);
+    }
+
+    /**
+     * White-box: bulkDestroyDocuments deletes all records when select_all_scope is all_records.
+     */
+    public function test_white_box_bulk_destroy_all_records_scope(): void
+    {
+        $prefix = 'BulkAllDestroy_'.uniqid();
+        $doc1 = Document::create([
+            'uuid' => (string) Str::uuid(),
+            'title' => "{$prefix} Naskah Del 1",
+            'content_html' => '<p>Konten Del 1</p>',
+        ]);
+        $doc2 = Document::create([
+            'uuid' => (string) Str::uuid(),
+            'title' => "{$prefix} Naskah Del 2",
+            'content_html' => '<p>Konten Del 2</p>',
+        ]);
+
+        $request = Request::create('/panel/documents/bulk-destroy', 'POST', [
+            'select_all_scope' => 'all_records',
+            'query_q' => $prefix,
+        ]);
+        $request->setLaravelSession(session()->driver());
+
+        $response = $this->controller->bulkDestroyDocuments($request);
+
+        $this->assertInstanceOf(RedirectResponse::class, $response);
+        $this->assertDatabaseMissing('documents', ['uuid' => $doc1->uuid]);
+        $this->assertDatabaseMissing('documents', ['uuid' => $doc2->uuid]);
+    }
 }

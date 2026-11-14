@@ -200,17 +200,71 @@ class PanelController extends Controller
     }
 
     /**
+     * Get all document UUIDs and titles matching current filter for multiple choice select-all.
+     */
+    public function allDocumentUuids(Request $request): JsonResponse
+    {
+        $query = Document::query();
+
+        if ($request->filled('q')) {
+            $searchTerm = trim($request->input('q'));
+            $query->where('title', 'like', "%{$searchTerm}%");
+        }
+
+        if ($request->filled('status')) {
+            $status = $request->input('status');
+            if ($status === 'protected') {
+                $query->where(function ($q) {
+                    $q->where('restricted_mode', '!=', 'none')->orWhereNotNull('password_hash');
+                });
+            } elseif ($status === 'open') {
+                $query->where('restricted_mode', 'none')->whereNull('password_hash');
+            }
+        }
+
+        $documents = $query->latest()->get(['uuid', 'title']);
+
+        return response()->json([
+            'success' => true,
+            'total' => $documents->count(),
+            'documents' => $documents,
+        ]);
+    }
+
+    /**
      * Bulk clone multiple selected documents.
      */
     public function bulkCloneDocuments(Request $request): RedirectResponse|JsonResponse
     {
         $request->validate([
-            'uuids' => ['required', 'array', 'min:1'],
-            'uuids.*' => ['required', 'string'],
+            'uuids' => ['required_without:select_all_scope', 'array'],
+            'uuids.*' => ['string'],
+            'select_all_scope' => ['nullable', 'string', 'in:pagination,all_records'],
+            'query_q' => ['nullable', 'string'],
+            'query_status' => ['nullable', 'string'],
         ]);
 
-        $uuids = $request->input('uuids', []);
-        $documents = Document::whereIn('uuid', $uuids)->get();
+        if ($request->input('select_all_scope') === 'all_records') {
+            $query = Document::query();
+            if ($request->filled('query_q')) {
+                $searchTerm = trim($request->input('query_q'));
+                $query->where('title', 'like', "%{$searchTerm}%");
+            }
+            if ($request->filled('query_status')) {
+                $status = $request->input('query_status');
+                if ($status === 'protected') {
+                    $query->where(function ($q) {
+                        $q->where('restricted_mode', '!=', 'none')->orWhereNotNull('password_hash');
+                    });
+                } elseif ($status === 'open') {
+                    $query->where('restricted_mode', 'none')->whereNull('password_hash');
+                }
+            }
+            $documents = $query->get();
+        } else {
+            $uuids = $request->input('uuids', []);
+            $documents = Document::whereIn('uuid', $uuids)->get();
+        }
 
         if ($documents->isEmpty()) {
             return back()->with('error', 'Tidak ada naskah valid yang dipilih untuk diduplikasi.');
@@ -266,12 +320,34 @@ class PanelController extends Controller
     public function bulkDestroyDocuments(Request $request): RedirectResponse|JsonResponse
     {
         $request->validate([
-            'uuids' => ['required', 'array', 'min:1'],
-            'uuids.*' => ['required', 'string'],
+            'uuids' => ['required_without:select_all_scope', 'array'],
+            'uuids.*' => ['string'],
+            'select_all_scope' => ['nullable', 'string', 'in:pagination,all_records'],
+            'query_q' => ['nullable', 'string'],
+            'query_status' => ['nullable', 'string'],
         ]);
 
-        $uuids = $request->input('uuids', []);
-        $documents = Document::whereIn('uuid', $uuids)->get();
+        if ($request->input('select_all_scope') === 'all_records') {
+            $query = Document::query();
+            if ($request->filled('query_q')) {
+                $searchTerm = trim($request->input('query_q'));
+                $query->where('title', 'like', "%{$searchTerm}%");
+            }
+            if ($request->filled('query_status')) {
+                $status = $request->input('query_status');
+                if ($status === 'protected') {
+                    $query->where(function ($q) {
+                        $q->where('restricted_mode', '!=', 'none')->orWhereNotNull('password_hash');
+                    });
+                } elseif ($status === 'open') {
+                    $query->where('restricted_mode', 'none')->whereNull('password_hash');
+                }
+            }
+            $documents = $query->get();
+        } else {
+            $uuids = $request->input('uuids', []);
+            $documents = Document::whereIn('uuid', $uuids)->get();
+        }
 
         if ($documents->isEmpty()) {
             return back()->with('error', 'Tidak ada naskah valid yang dipilih untuk dihapus.');

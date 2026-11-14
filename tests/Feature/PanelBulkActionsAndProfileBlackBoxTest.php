@@ -246,4 +246,151 @@ class PanelBulkActionsAndProfileBlackBoxTest extends TestCase
         $response->assertSee('saveStoredDocuments', false);
         $response->assertSee('clearStoredDocuments', false);
     }
+
+    /**
+     * Black-box BB09: Multiple choice mode provides two distinct select-all options:
+     * 1. Seluruh record di paginasi ini
+     * 2. Keseluruhan record pada tabel dokumen
+     */
+    public function test_black_box_multiple_choice_has_two_select_all_options(): void
+    {
+        $searchKey = 'BBSelectAll'.uniqid();
+        Document::create([
+            'uuid' => (string) Str::uuid(),
+            'title' => "Naskah Uji Multi Pilihan {$searchKey}",
+            'content_html' => '<p>Konten 1.</p>',
+        ]);
+
+        $response = $this->get('/panel/documents?q='.$searchKey);
+        $response->assertStatus(200);
+
+        // Dropdown trigger & container
+        $response->assertSee('id="btn-select-options-dropdown"', false);
+        $response->assertSee('id="menu-select-options"', false);
+
+        // Option 1: Seluruh record di paginasi ini
+        $response->assertSee('id="opt-select-pagination"', false);
+        $response->assertSee('Seluruh record di paginasi ini', false);
+
+        // Option 2: Keseluruhan record pada tabel dokumen
+        $response->assertSee('id="opt-select-all-records"', false);
+        $response->assertSee('Keseluruhan record pada tabel dokumen', false);
+
+        // Scope switcher buttons in bulk actions bar
+        $response->assertSee('id="btn-scope-page"', false);
+        $response->assertSee('Paginasi Ini', false);
+        $response->assertSee('id="btn-scope-all"', false);
+        $response->assertSee('Keseluruhan Tabel', false);
+
+        // Contextual scope notification banner
+        $response->assertSee('id="banner-table-scope"', false);
+        $response->assertSee('id="btn-banner-select-all"', false);
+        $response->assertSee('id="btn-banner-select-page"', false);
+
+        // Hidden form inputs for select_all_scope
+        $response->assertSee('id="bulk-clone-scope"', false);
+        $response->assertSee('id="bulk-destroy-scope"', false);
+    }
+
+    /**
+     * Black-box BB10: /panel/documents/all-uuids returns JSON list of all matching documents.
+     */
+    public function test_black_box_all_document_uuids_endpoint_returns_json(): void
+    {
+        $tag = 'EndpointTag_'.uniqid();
+        $docA = Document::create([
+            'uuid' => (string) Str::uuid(),
+            'title' => "{$tag} Riset A",
+            'content_html' => '<p>Konten A</p>',
+        ]);
+        $docB = Document::create([
+            'uuid' => (string) Str::uuid(),
+            'title' => "{$tag} Riset B",
+            'content_html' => '<p>Konten B</p>',
+        ]);
+
+        $response = $this->getJson("/panel/documents/all-uuids?q={$tag}");
+        $response->assertStatus(200);
+        $response->assertJson([
+            'success' => true,
+            'total' => 2,
+        ]);
+        $response->assertJsonFragment(['uuid' => $docA->uuid, 'title' => $docA->title]);
+        $response->assertJsonFragment(['uuid' => $docB->uuid, 'title' => $docB->title]);
+    }
+
+    /**
+     * Black-box BB11: End-to-end bulk clone for all table records across pagination.
+     */
+    public function test_black_box_e2e_bulk_clone_all_table_records(): void
+    {
+        $batchKey = 'BulkCloneAll_'.uniqid();
+        // Create 7 documents (more than 1 page of 5 items)
+        $createdDocs = [];
+        for ($i = 1; $i <= 7; $i++) {
+            $createdDocs[] = Document::create([
+                'uuid' => (string) Str::uuid(),
+                'title' => "{$batchKey} Naskah Ke-{$i}",
+                'content_html' => "<p>Isi naskah {$i}</p>",
+            ]);
+        }
+
+        // Execute bulk clone selecting all records
+        $response = $this->post('/panel/documents/bulk-clone', [
+            'select_all_scope' => 'all_records',
+            'query_q' => $batchKey,
+        ]);
+
+        $response->assertRedirect(route('panel.documents'));
+        $response->assertSessionHas('success', '7 naskah penelitian berhasil diduplikasi.');
+
+        foreach ($createdDocs as $doc) {
+            $this->assertDatabaseHas('documents', [
+                'title' => "(Salinan) {$doc->title}",
+            ]);
+        }
+    }
+
+    /**
+     * Black-box BB12: End-to-end bulk destroy for all table records across pagination.
+     */
+    public function test_black_box_e2e_bulk_destroy_all_table_records(): void
+    {
+        $batchKey = 'BulkDestroyAll_'.uniqid();
+        // Create 7 documents (more than 1 page)
+        $createdDocs = [];
+        for ($i = 1; $i <= 7; $i++) {
+            $createdDocs[] = Document::create([
+                'uuid' => (string) Str::uuid(),
+                'title' => "{$batchKey} Naskah Del {$i}",
+                'content_html' => "<p>Isi naskah del {$i}</p>",
+            ]);
+        }
+
+        // Other document that should not be deleted
+        $keepDoc = Document::create([
+            'uuid' => (string) Str::uuid(),
+            'title' => 'Pertahankan Dokumen Unik '.uniqid(),
+            'content_html' => '<p>Tetap ada</p>',
+        ]);
+
+        // Execute bulk destroy selecting all records
+        $response = $this->post('/panel/documents/bulk-destroy', [
+            'select_all_scope' => 'all_records',
+            'query_q' => $batchKey,
+        ]);
+
+        $response->assertRedirect(route('panel.documents'));
+        $response->assertSessionHas('success', '7 naskah penelitian berhasil dihapus.');
+
+        foreach ($createdDocs as $doc) {
+            $this->assertDatabaseMissing('documents', [
+                'uuid' => $doc->uuid,
+            ]);
+        }
+
+        $this->assertDatabaseHas('documents', [
+            'uuid' => $keepDoc->uuid,
+        ]);
+    }
 }

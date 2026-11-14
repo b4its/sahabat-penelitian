@@ -183,9 +183,9 @@
     <!-- ========================================================================= -->
     <div
         id="bulk-actions-bar"
-        class="hidden p-3.5 sm:p-4 rounded-2xl bg-blue-50/90 dark:bg-slate-900 border-2 border-blue-200 dark:border-blue-600 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-3 transition-all duration-200"
+        class="hidden p-3.5 sm:p-4 rounded-2xl bg-blue-50/90 dark:bg-slate-900 border-2 border-blue-200 dark:border-blue-600 shadow-lg flex flex-col md:flex-row items-center justify-between gap-3 transition-all duration-200"
     >
-        <div class="flex items-center gap-3">
+        <div class="flex items-center flex-wrap gap-2.5 sm:gap-3 w-full md:w-auto">
             <div class="flex items-center gap-2">
                 <span id="bulk-selected-badge" class="w-7 h-7 rounded-lg bg-blue-600 dark:bg-blue-500 text-white font-extrabold flex items-center justify-center text-xs shadow-xs">
                     0
@@ -193,7 +193,32 @@
                 <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-white">
                     <span id="bulk-selected-count" class="text-blue-600 dark:text-sky-400 font-extrabold">0</span> naskah dipilih
                 </span>
+                <span id="bulk-scope-label" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:inline">
+                    (Seluruh record di paginasi ini)
+                </span>
             </div>
+            <span class="text-slate-300 dark:text-slate-600 hidden sm:inline">•</span>
+
+            <!-- Multiple Choice Mode Switcher (Paginasi Ini vs Keseluruhan Tabel) -->
+            <div class="inline-flex items-center p-0.5 rounded-xl bg-blue-100/70 dark:bg-slate-800 border border-blue-200/80 dark:border-slate-700 text-xs font-bold gap-0.5">
+                <button
+                    type="button"
+                    id="btn-scope-page"
+                    class="px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer bg-blue-600 text-white shadow-xs"
+                    title="Pilih seluruh record yang ada di paginasi itu"
+                >
+                    Paginasi Ini (<span id="btn-scope-page-count">{{ $documents->count() }}</span>)
+                </button>
+                <button
+                    type="button"
+                    id="btn-scope-all"
+                    class="px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400"
+                    title="Pilih keseluruhan record pada tabel dokumen"
+                >
+                    Keseluruhan Tabel (<span id="btn-scope-all-count">{{ $documents->total() }}</span>)
+                </button>
+            </div>
+
             <span class="text-slate-300 dark:text-slate-600 hidden sm:inline">•</span>
             <button
                 type="button"
@@ -205,7 +230,7 @@
         </div>
 
         <!-- Two Bulk Options: Duplikat & Hapus -->
-        <div class="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+        <div class="flex items-center gap-2.5 w-full md:w-auto justify-end">
             <!-- Option 1: Duplikat (Bulk Clone) -->
             <button
                 type="button"
@@ -238,21 +263,109 @@
     <!-- ========================================================================= -->
     <!-- 4. DOCUMENTS TABLE VIEW                                                   -->
     <!-- ========================================================================= -->
-    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-blue-100 dark:border-blue-900/40 shadow-xs overflow-hidden">
+    <div
+        id="documents-table-wrapper"
+        class="bg-white dark:bg-slate-900 rounded-3xl border border-blue-100 dark:border-blue-900/40 shadow-xs overflow-hidden"
+        data-page-count="{{ $documents->count() }}"
+        data-total-count="{{ $documents->total() }}"
+        data-all-table-count="{{ $totalCount }}"
+        data-all-uuids-url="{{ route('panel.documents.all-uuids', ['q' => $searchQuery, 'status' => $currentFilter]) }}"
+    >
         @if ($documents->count() > 0)
+            <!-- Scope Notification Banner -->
+            <div id="banner-table-scope" class="hidden px-4 py-2.5 bg-blue-50 dark:bg-slate-800 border-b border-blue-100 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+                    <span id="banner-table-scope-text">Semua {{ $documents->count() }} naskah pada halaman paginasi ini telah dipilih.</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        id="btn-banner-select-all"
+                        class="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-sky-400 dark:hover:text-sky-300 underline cursor-pointer"
+                    >
+                        Pilih keseluruhan {{ $documents->total() }} record pada tabel dokumen
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-banner-select-page"
+                        class="hidden text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-sky-400 dark:hover:text-sky-300 underline cursor-pointer"
+                    >
+                        Pilih hanya seluruh record di paginasi ini
+                    </button>
+                </div>
+            </div>
+
             <div class="overflow-x-auto w-full">
                 <table class="w-full text-left border-collapse min-w-[640px]">
                     <thead>
                         <tr class="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                            <!-- Multiple Choice Header Checkbox -->
-                            <th class="w-12 px-4 py-4 text-center">
-                                <label for="select-all-documents" class="sr-only">Pilih Semua Dokumen</label>
-                                <input
-                                    type="checkbox"
-                                    id="select-all-documents"
-                                    class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 dark:bg-slate-800 cursor-pointer"
-                                    title="Pilih semua naskah pada halaman ini"
-                                />
+                            <!-- Multiple Choice Header Checkbox with Dropdown Options -->
+                            <th class="w-16 px-2 sm:px-3 py-4 text-center relative">
+                                <div class="inline-flex items-center justify-center gap-1">
+                                    <label for="select-all-documents" class="sr-only">Pilih Semua Dokumen</label>
+                                    <input
+                                        type="checkbox"
+                                        id="select-all-documents"
+                                        class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 dark:bg-slate-800 cursor-pointer"
+                                        title="Pilih semua naskah pada halaman ini"
+                                    />
+                                    <button
+                                        type="button"
+                                        id="btn-select-options-dropdown"
+                                        class="p-0.5 rounded text-slate-400 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition cursor-pointer"
+                                        title="Opsi Pilihan Semua (Multiple Choice)"
+                                        aria-label="Buka opsi pilihan multiple choice"
+                                    >
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+                                </div>
+
+                                <!-- Dropdown Menu for Multiple Choice Selection -->
+                                <div
+                                    id="menu-select-options"
+                                    class="hidden absolute left-2 top-full mt-1 w-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-2 z-40 text-left text-xs"
+                                >
+                                    <div class="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                                        Pilih Semua (Multiple Choice)
+                                    </div>
+                                    <button
+                                        type="button"
+                                        id="opt-select-pagination"
+                                        class="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 flex items-center justify-between transition-colors cursor-pointer"
+                                    >
+                                        <div class="flex items-center gap-2">
+                                            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                                            <span>Seluruh record di paginasi ini</span>
+                                        </div>
+                                        <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold" id="badge-count-pagination">
+                                            {{ $documents->count() }}
+                                        </span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        id="opt-select-all-records"
+                                        class="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 flex items-center justify-between transition-colors cursor-pointer"
+                                    >
+                                        <div class="flex items-center gap-2">
+                                            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                                            <span>Keseluruhan record pada tabel dokumen</span>
+                                        </div>
+                                        <span class="text-[11px] px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-sky-300 font-bold" id="badge-count-all-records">
+                                            {{ $documents->total() }}
+                                        </span>
+                                    </button>
+                                    <div class="border-t border-slate-100 dark:border-slate-800 my-1"></div>
+                                    <button
+                                        type="button"
+                                        id="opt-deselect-all-menu"
+                                        class="w-full text-left px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                                    >
+                                        Batalkan Pilihan
+                                    </button>
+                                </div>
                             </th>
                             <th class="px-5 py-4">Judul Naskah Penelitian</th>
                             <th class="px-4 py-4">Versi</th>
@@ -436,12 +549,18 @@
 <!-- Bulk Clone Form -->
 <form id="form-bulk-clone" action="{{ route('panel.documents.bulk-clone') }}" method="POST" class="hidden">
     @csrf
+    <input type="hidden" name="select_all_scope" id="bulk-clone-scope" value="pagination">
+    <input type="hidden" name="query_q" value="{{ $searchQuery }}">
+    <input type="hidden" name="query_status" value="{{ $currentFilter }}">
     <div id="bulk-clone-inputs-container"></div>
 </form>
 
 <!-- Bulk Destroy Form -->
 <form id="form-bulk-destroy" action="{{ route('panel.documents.bulk-destroy') }}" method="POST" class="hidden">
     @csrf
+    <input type="hidden" name="select_all_scope" id="bulk-destroy-scope" value="pagination">
+    <input type="hidden" name="query_q" value="{{ $searchQuery }}">
+    <input type="hidden" name="query_status" value="{{ $currentFilter }}">
     <div id="bulk-destroy-inputs-container"></div>
 </form>
 
@@ -534,6 +653,7 @@
         let pendingSingleUuid = null;
 
         const STORAGE_KEY = 'sp_selected_documents';
+        const SCOPE_STORAGE_KEY = 'sp_selected_documents_scope';
 
         function getStoredDocuments() {
             try {
@@ -561,34 +681,153 @@
             } catch (e) {}
         }
 
+        function getStoredScope() {
+            try {
+                if (typeof window !== 'undefined' && window.sessionStorage) {
+                    return sessionStorage.getItem(SCOPE_STORAGE_KEY) || 'pagination';
+                }
+            } catch (e) {}
+            return 'pagination';
+        }
+
+        function saveStoredScope(scope) {
+            try {
+                if (typeof window !== 'undefined' && window.sessionStorage) {
+                    sessionStorage.setItem(SCOPE_STORAGE_KEY, scope);
+                }
+            } catch (e) {}
+        }
+
+        function clearStoredScope() {
+            try {
+                if (typeof window !== 'undefined' && window.sessionStorage) {
+                    sessionStorage.removeItem(SCOPE_STORAGE_KEY);
+                }
+            } catch (e) {}
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
+            const tableWrapper = document.getElementById('documents-table-wrapper');
+            const pageTotalCount = parseInt(tableWrapper?.getAttribute('data-page-count') || '0', 10);
+            const tableTotalCount = parseInt(tableWrapper?.getAttribute('data-total-count') || '0', 10);
+            const allUuidsUrl = tableWrapper?.getAttribute('data-all-uuids-url') || '';
+
             const selectAllCheckbox = document.getElementById('select-all-documents');
+            const btnSelectOptionsDropdown = document.getElementById('btn-select-options-dropdown');
+            const menuSelectOptions = document.getElementById('menu-select-options');
+            const optSelectPagination = document.getElementById('opt-select-pagination');
+            const optSelectAllRecords = document.getElementById('opt-select-all-records');
+            const optDeselectAllMenu = document.getElementById('opt-deselect-all-menu');
+
             const rowCheckboxes = Array.from(document.querySelectorAll('.doc-checkbox'));
             const bulkBar = document.getElementById('bulk-actions-bar');
             const countLabel = document.getElementById('bulk-selected-count');
             const badgeLabel = document.getElementById('bulk-selected-badge');
+            const bulkScopeLabel = document.getElementById('bulk-scope-label');
+            const btnScopePage = document.getElementById('btn-scope-page');
+            const btnScopeAll = document.getElementById('btn-scope-all');
             const clearBtn = document.getElementById('btn-clear-selection');
             const bulkCloneBtn = document.getElementById('btn-bulk-clone');
             const bulkDestroyBtn = document.getElementById('btn-bulk-destroy');
             const confirmDeleteBtn = document.getElementById('btn-confirm-delete-action');
 
+            const bannerTableScope = document.getElementById('banner-table-scope');
+            const bannerTextScope = document.getElementById('banner-table-scope-text');
+            const btnBannerSelectAll = document.getElementById('btn-banner-select-all');
+            const btnBannerSelectPage = document.getElementById('btn-banner-select-page');
+
             function getSelectedCheckboxes() {
                 return rowCheckboxes.filter(cb => cb.checked);
             }
 
+            function selectPaginationRecords() {
+                saveStoredScope('pagination');
+                const stored = getStoredDocuments();
+                rowCheckboxes.forEach(cb => {
+                    cb.checked = true;
+                    stored[cb.value] = {
+                        uuid: cb.value,
+                        title: cb.getAttribute('data-title') || cb.value
+                    };
+                });
+                saveStoredDocuments(stored);
+                updateSelectionUI();
+            }
+
+            async function selectAllTableRecords() {
+                saveStoredScope('all_records');
+                // Check all current page row checkboxes immediately
+                rowCheckboxes.forEach(cb => {
+                    cb.checked = true;
+                });
+
+                const stored = getStoredDocuments();
+                rowCheckboxes.forEach(cb => {
+                    stored[cb.value] = {
+                        uuid: cb.value,
+                        title: cb.getAttribute('data-title') || cb.value
+                    };
+                });
+                saveStoredDocuments(stored);
+                updateSelectionUI();
+
+                // Fetch all documents UUIDs & titles across all pages from backend
+                if (allUuidsUrl) {
+                    try {
+                        const resp = await fetch(allUuidsUrl, {
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            }
+                        });
+                        if (resp.ok) {
+                            const data = await resp.json();
+                            if (data.success && Array.isArray(data.documents)) {
+                                data.documents.forEach(doc => {
+                                    stored[doc.uuid] = {
+                                        uuid: doc.uuid,
+                                        title: doc.title
+                                    };
+                                });
+                                saveStoredDocuments(stored);
+                                updateSelectionUI();
+                            }
+                        }
+                    } catch (e) {
+                        console.error('Gagal mengambil seluruh record naskah:', e);
+                    }
+                }
+            }
+
+            function clearAllSelection() {
+                clearStoredDocuments();
+                clearStoredScope();
+                rowCheckboxes.forEach(cb => {
+                    cb.checked = false;
+                });
+                if (selectAllCheckbox) {
+                    selectAllCheckbox.checked = false;
+                    selectAllCheckbox.indeterminate = false;
+                }
+                updateSelectionUI();
+            }
+
             function updateSelectionUI() {
                 const stored = getStoredDocuments();
+                const scope = getStoredScope();
                 const totalStoredCount = Object.keys(stored).length;
 
-                // Restore checkbox checked state based on storage
+                // Restore checkbox checked state based on storage or scope
                 rowCheckboxes.forEach(cb => {
-                    if (stored[cb.value]) {
+                    if (scope === 'all_records' || stored[cb.value]) {
                         cb.checked = true;
+                    } else {
+                        cb.checked = false;
                     }
                 });
 
                 const pageSelectedCount = rowCheckboxes.filter(cb => cb.checked).length;
-                const pageTotalCount = rowCheckboxes.length;
+                const pageCheckboxesCount = rowCheckboxes.length;
 
                 // Update row visual styling
                 rowCheckboxes.forEach(cb => {
@@ -604,10 +843,10 @@
 
                 // Update select-all checkbox state
                 if (selectAllCheckbox) {
-                    if (pageTotalCount === 0) {
+                    if (pageCheckboxesCount === 0) {
                         selectAllCheckbox.checked = false;
                         selectAllCheckbox.indeterminate = false;
-                    } else if (pageSelectedCount === pageTotalCount) {
+                    } else if (pageSelectedCount === pageCheckboxesCount) {
                         selectAllCheckbox.checked = true;
                         selectAllCheckbox.indeterminate = false;
                     } else if (pageSelectedCount > 0 || totalStoredCount > 0) {
@@ -619,16 +858,66 @@
                     }
                 }
 
+                // Determine effective count to display
+                const effectiveCount = (scope === 'all_records' && tableTotalCount > totalStoredCount)
+                    ? tableTotalCount
+                    : totalStoredCount;
+
                 // Update bulk actions bar with cumulative count across all pages
                 if (bulkBar && countLabel && badgeLabel) {
-                    if (totalStoredCount > 0) {
+                    if (effectiveCount > 0) {
                         bulkBar.classList.remove('hidden');
-                        countLabel.textContent = totalStoredCount;
-                        badgeLabel.textContent = totalStoredCount;
+                        countLabel.textContent = effectiveCount;
+                        badgeLabel.textContent = effectiveCount;
+
+                        if (scope === 'all_records') {
+                            if (bulkScopeLabel) {
+                                bulkScopeLabel.textContent = '(Keseluruhan record pada tabel dokumen)';
+                            }
+                            if (btnScopeAll) {
+                                btnScopeAll.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer bg-blue-600 text-white shadow-xs';
+                            }
+                            if (btnScopePage) {
+                                btnScopePage.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400';
+                            }
+
+                            if (bannerTableScope) {
+                                bannerTableScope.classList.remove('hidden');
+                                if (bannerTextScope) {
+                                    bannerTextScope.textContent = `Keseluruhan ${effectiveCount} record pada tabel dokumen telah dipilih.`;
+                                }
+                                if (btnBannerSelectAll) btnBannerSelectAll.classList.add('hidden');
+                                if (btnBannerSelectPage) btnBannerSelectPage.classList.remove('hidden');
+                            }
+                        } else {
+                            if (bulkScopeLabel) {
+                                bulkScopeLabel.textContent = '(Seluruh record di paginasi ini)';
+                            }
+                            if (btnScopePage) {
+                                btnScopePage.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer bg-blue-600 text-white shadow-xs';
+                            }
+                            if (btnScopeAll) {
+                                btnScopeAll.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400';
+                            }
+
+                            if (bannerTableScope) {
+                                if (pageSelectedCount === pageCheckboxesCount && pageCheckboxesCount > 0 && tableTotalCount > pageCheckboxesCount) {
+                                    bannerTableScope.classList.remove('hidden');
+                                    if (bannerTextScope) {
+                                        bannerTextScope.textContent = `Semua ${pageCheckboxesCount} naskah pada halaman paginasi ini telah dipilih.`;
+                                    }
+                                    if (btnBannerSelectAll) btnBannerSelectAll.classList.remove('hidden');
+                                    if (btnBannerSelectPage) btnBannerSelectPage.classList.add('hidden');
+                                } else {
+                                    bannerTableScope.classList.add('hidden');
+                                }
+                            }
+                        }
                     } else {
                         bulkBar.classList.add('hidden');
                         countLabel.textContent = '0';
                         badgeLabel.textContent = '0';
+                        if (bannerTableScope) bannerTableScope.classList.add('hidden');
                     }
                 }
             }
@@ -636,21 +925,49 @@
             // Header Select All Handler
             if (selectAllCheckbox) {
                 selectAllCheckbox.addEventListener('change', () => {
-                    const targetState = selectAllCheckbox.checked;
-                    const stored = getStoredDocuments();
-                    rowCheckboxes.forEach(cb => {
-                        cb.checked = targetState;
-                        if (targetState) {
-                            stored[cb.value] = {
-                                uuid: cb.value,
-                                title: cb.getAttribute('data-title') || cb.value
-                            };
-                        } else {
-                            delete stored[cb.value];
-                        }
-                    });
-                    saveStoredDocuments(stored);
-                    updateSelectionUI();
+                    if (selectAllCheckbox.checked) {
+                        selectPaginationRecords();
+                    } else {
+                        clearAllSelection();
+                    }
+                });
+            }
+
+            // Dropdown Menu Trigger Handler
+            if (btnSelectOptionsDropdown && menuSelectOptions) {
+                btnSelectOptionsDropdown.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    menuSelectOptions.classList.toggle('hidden');
+                });
+
+                document.addEventListener('click', (e) => {
+                    if (!menuSelectOptions.contains(e.target) && !btnSelectOptionsDropdown.contains(e.target)) {
+                        menuSelectOptions.classList.add('hidden');
+                    }
+                });
+            }
+
+            // Multiple Choice Option 1: Seluruh Record di Paginasi Ini
+            if (optSelectPagination) {
+                optSelectPagination.addEventListener('click', () => {
+                    if (menuSelectOptions) menuSelectOptions.classList.add('hidden');
+                    selectPaginationRecords();
+                });
+            }
+
+            // Multiple Choice Option 2: Keseluruhan Record pada Tabel Dokumen
+            if (optSelectAllRecords) {
+                optSelectAllRecords.addEventListener('click', () => {
+                    if (menuSelectOptions) menuSelectOptions.classList.add('hidden');
+                    selectAllTableRecords();
+                });
+            }
+
+            // Dropdown Deselect All Menu Option
+            if (optDeselectAllMenu) {
+                optDeselectAllMenu.addEventListener('click', () => {
+                    if (menuSelectOptions) menuSelectOptions.classList.add('hidden');
+                    clearAllSelection();
                 });
             }
 
@@ -658,6 +975,7 @@
             rowCheckboxes.forEach(cb => {
                 cb.addEventListener('change', () => {
                     const stored = getStoredDocuments();
+                    const scope = getStoredScope();
                     if (cb.checked) {
                         stored[cb.value] = {
                             uuid: cb.value,
@@ -665,20 +983,46 @@
                         };
                     } else {
                         delete stored[cb.value];
+                        // If one item is unchecked while in all_records mode, downgrade scope to pagination/custom
+                        if (scope === 'all_records') {
+                            saveStoredScope('pagination');
+                        }
                     }
                     saveStoredDocuments(stored);
                     updateSelectionUI();
                 });
             });
 
+            // Scope Bar Button Handlers
+            if (btnScopePage) {
+                btnScopePage.addEventListener('click', () => {
+                    selectPaginationRecords();
+                });
+            }
+
+            if (btnScopeAll) {
+                btnScopeAll.addEventListener('click', () => {
+                    selectAllTableRecords();
+                });
+            }
+
+            // Banner Button Handlers
+            if (btnBannerSelectAll) {
+                btnBannerSelectAll.addEventListener('click', () => {
+                    selectAllTableRecords();
+                });
+            }
+
+            if (btnBannerSelectPage) {
+                btnBannerSelectPage.addEventListener('click', () => {
+                    selectPaginationRecords();
+                });
+            }
+
             // Clear Selection Handler
             if (clearBtn) {
                 clearBtn.addEventListener('click', () => {
-                    clearStoredDocuments();
-                    rowCheckboxes.forEach(cb => {
-                        cb.checked = false;
-                    });
-                    updateSelectionUI();
+                    clearAllSelection();
                 });
             }
 
@@ -686,8 +1030,12 @@
             if (bulkCloneBtn) {
                 bulkCloneBtn.addEventListener('click', () => {
                     const stored = getStoredDocuments();
+                    const scope = getStoredScope();
                     const items = Object.values(stored);
-                    if (items.length === 0) return;
+                    if (items.length === 0 && scope !== 'all_records') return;
+
+                    const scopeInput = document.getElementById('bulk-clone-scope');
+                    if (scopeInput) scopeInput.value = scope;
 
                     const container = document.getElementById('bulk-clone-inputs-container');
                     if (!container) return;
@@ -702,6 +1050,7 @@
                     });
 
                     clearStoredDocuments();
+                    clearStoredScope();
                     document.getElementById('form-bulk-clone').submit();
                 });
             }
@@ -710,8 +1059,10 @@
             if (bulkDestroyBtn) {
                 bulkDestroyBtn.addEventListener('click', () => {
                     const stored = getStoredDocuments();
+                    const scope = getStoredScope();
                     const items = Object.values(stored);
-                    if (items.length === 0) return;
+                    const effectiveCount = (scope === 'all_records' && tableTotalCount > items.length) ? tableTotalCount : items.length;
+                    if (effectiveCount === 0) return;
 
                     pendingDeleteMode = 'bulk';
                     pendingSingleUuid = null;
@@ -722,23 +1073,40 @@
                     const previewEl = document.getElementById('custom-delete-preview-content');
                     const confirmBtnText = document.getElementById('btn-confirm-delete-text');
 
-                    if (titleEl) titleEl.textContent = `Hapus ${items.length} Naskah Terpilih`;
-                    if (subtitleEl) subtitleEl.textContent = `Anda akan menghapus ${items.length} naskah penelitian sekaligus.`;
-                    if (labelEl) labelEl.textContent = `Daftar ${items.length} Naskah yang Akan Dihapus:`;
+                    if (scope === 'all_records') {
+                        if (titleEl) titleEl.textContent = `Hapus Keseluruhan ${effectiveCount} Record Naskah`;
+                        if (subtitleEl) subtitleEl.textContent = `Anda akan menghapus keseluruhan ${effectiveCount} naskah penelitian pada tabel dokumen sekaligus.`;
+                        if (labelEl) labelEl.textContent = `Target: Seluruh Naskah pada Tabel Dokumen (${effectiveCount} record):`;
+                    } else {
+                        if (titleEl) titleEl.textContent = `Hapus ${items.length} Naskah Terpilih`;
+                        if (subtitleEl) subtitleEl.textContent = `Anda akan menghapus ${items.length} naskah penelitian pada paginasi ini sekaligus.`;
+                        if (labelEl) labelEl.textContent = `Daftar ${items.length} Naskah yang Akan Dihapus:`;
+                    }
 
                     if (previewEl) {
                         previewEl.innerHTML = '';
                         const ul = document.createElement('ul');
                         ul.className = 'list-disc list-inside space-y-1 text-slate-900 dark:text-slate-100 font-medium';
-                        items.forEach(item => {
+                        const displayItems = items.slice(0, 15);
+                        displayItems.forEach(item => {
                             const li = document.createElement('li');
                             li.textContent = item.title;
                             ul.appendChild(li);
                         });
+                        if (items.length > 15) {
+                            const liMore = document.createElement('li');
+                            liMore.className = 'text-slate-500 italic';
+                            liMore.textContent = `... dan ${items.length - 15} naskah lainnya`;
+                            ul.appendChild(liMore);
+                        }
                         previewEl.appendChild(ul);
                     }
 
-                    if (confirmBtnText) confirmBtnText.textContent = `Ya, Hapus (${items.length}) Naskah`;
+                    if (confirmBtnText) {
+                        confirmBtnText.textContent = scope === 'all_records'
+                            ? `Ya, Hapus Keseluruhan (${effectiveCount}) Naskah`
+                            : `Ya, Hapus (${items.length}) Naskah`;
+                    }
 
                     const modal = document.getElementById('modal-custom-delete-alert');
                     if (modal) modal.classList.remove('hidden');
@@ -750,8 +1118,12 @@
                 confirmDeleteBtn.addEventListener('click', () => {
                     if (pendingDeleteMode === 'bulk') {
                         const stored = getStoredDocuments();
+                        const scope = getStoredScope();
                         const items = Object.values(stored);
-                        if (items.length === 0) return;
+                        if (items.length === 0 && scope !== 'all_records') return;
+
+                        const scopeInput = document.getElementById('bulk-destroy-scope');
+                        if (scopeInput) scopeInput.value = scope;
 
                         const container = document.getElementById('bulk-destroy-inputs-container');
                         if (!container) return;
@@ -766,6 +1138,7 @@
                         });
 
                         clearStoredDocuments();
+                        clearStoredScope();
                         document.getElementById('form-bulk-destroy').submit();
                     } else if (pendingDeleteMode === 'single' && pendingSingleUuid) {
                         const stored = getStoredDocuments();

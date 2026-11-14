@@ -24,6 +24,7 @@ Route::prefix('panel')->name('panel.')->group(function () {
     Route::get('/', [PanelController::class, 'dashboard'])->name('home');
     Route::get('/dashboard', [PanelController::class, 'dashboard'])->name('dashboard');
     Route::get('/documents', [PanelController::class, 'documents'])->name('documents');
+    Route::get('/documents/all-uuids', [PanelController::class, 'allDocumentUuids'])->name('documents.all-uuids');
     Route::post('/documents', [PanelController::class, 'storeDocument'])->name('documents.store');
     Route::post('/documents/{uuid}/clone', [PanelController::class, 'cloneDocument'])->name('documents.clone');
     Route::delete('/documents/{uuid}', [PanelController::class, 'destroyDocument'])->name('documents.destroy');
