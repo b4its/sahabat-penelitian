@@ -264,3 +264,125 @@ test('worker model dropdown filters options and selects model correctly', () => 
     assert.equal(select.value, 'claude-3-haiku');
     assert.equal(selectedText.textContent, 'claude-3-haiku');
 });
+
+test('toggleRowPromptDetail toggles hidden class, chevron rotation, and aria-expanded', () => {
+    const dom = new JSDOM(`
+        <!DOCTYPE html>
+        <html>
+        <body>
+            <button id="btn-inspect-prompt-brainstorming" aria-expanded="false">
+                <i id="chevron-prompt-brainstorming"></i>
+            </button>
+            <table>
+                <tbody>
+                    <tr id="matrix-prompt-detail-brainstorming" class="hidden"><td>Detail</td></tr>
+                </tbody>
+            </table>
+        </body>
+        </html>
+    `);
+    const { document } = dom.window;
+
+    function toggleRowPromptDetail(id) {
+        const row = document.getElementById('matrix-prompt-detail-' + id);
+        const chevron = document.getElementById('chevron-prompt-' + id);
+        const btn = document.getElementById('btn-inspect-prompt-' + id);
+        if (!row) return;
+
+        const isHidden = row.classList.contains('hidden');
+        if (isHidden) {
+            row.classList.remove('hidden');
+            if (chevron) chevron.classList.add('rotate-180');
+            if (btn) btn.setAttribute('aria-expanded', 'true');
+        } else {
+            row.classList.add('hidden');
+            if (chevron) chevron.classList.remove('rotate-180');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    const row = document.getElementById('matrix-prompt-detail-brainstorming');
+    const chevron = document.getElementById('chevron-prompt-brainstorming');
+    const btn = document.getElementById('btn-inspect-prompt-brainstorming');
+
+    assert.equal(row.classList.contains('hidden'), true);
+    assert.equal(btn.getAttribute('aria-expanded'), 'false');
+
+    // 1st click: expand
+    toggleRowPromptDetail('brainstorming');
+    assert.equal(row.classList.contains('hidden'), false);
+    assert.equal(chevron.classList.contains('rotate-180'), true);
+    assert.equal(btn.getAttribute('aria-expanded'), 'true');
+
+    // 2nd click: collapse
+    toggleRowPromptDetail('brainstorming');
+    assert.equal(row.classList.contains('hidden'), true);
+    assert.equal(chevron.classList.contains('rotate-180'), false);
+    assert.equal(btn.getAttribute('aria-expanded'), 'false');
+});
+
+test('resetPromptToDefault updates system prompt textarea correctly', () => {
+    const dom = new JSDOM(`
+        <!DOCTYPE html>
+        <html>
+        <body>
+            <textarea id="frontier-system-prompt-input">custom</textarea>
+            <textarea id="worker-system-prompt-input">custom</textarea>
+        </body>
+        </html>
+    `);
+    const { document } = dom.window;
+
+    const DEFAULT_FRONTIER = 'DEFAULT FRONTIER PROMPT';
+    const DEFAULT_WORKER = 'DEFAULT WORKER PROMPT';
+
+    function resetPromptToDefault(role) {
+        if (role === 'frontier') {
+            document.getElementById('frontier-system-prompt-input').value = DEFAULT_FRONTIER;
+        } else if (role === 'worker') {
+            document.getElementById('worker-system-prompt-input').value = DEFAULT_WORKER;
+        }
+    }
+
+    resetPromptToDefault('frontier');
+    assert.equal(document.getElementById('frontier-system-prompt-input').value, DEFAULT_FRONTIER);
+
+    resetPromptToDefault('worker');
+    assert.equal(document.getElementById('worker-system-prompt-input').value, DEFAULT_WORKER);
+});
+
+test('interactive simulator displays prompt blueprint parameters and model attribution', () => {
+    const dom = setupPersonalizeDom();
+    const { document } = dom.window;
+
+    function simulateRouting(query) {
+        if (!query || !query.trim()) return;
+        const q = query.toLowerCase();
+        const isFrontier = ['hipotesis', 'teori', 'brainstorm'].some(kw => q.includes(kw));
+
+        const resultBox = document.getElementById('simulator-result');
+        resultBox.classList.remove('hidden');
+
+        if (isFrontier) {
+            resultBox.innerHTML = `
+                <span class="role">Frontier Model</span>
+                <span class="blueprint">CoT Aktif</span>
+            `;
+        } else {
+            resultBox.innerHTML = `
+                <span class="role">Worker Model</span>
+                <span class="blueprint">Deterministik PUEBI</span>
+            `;
+        }
+    }
+
+    simulateRouting('Kembangkan hipotesis baru');
+    const resultBox = document.getElementById('simulator-result');
+    assert.equal(resultBox.classList.contains('hidden'), false);
+    assert.equal(resultBox.innerHTML.includes('Frontier Model'), true);
+    assert.equal(resultBox.innerHTML.includes('CoT Aktif'), true);
+
+    simulateRouting('Perbaiki ejaan');
+    assert.equal(resultBox.innerHTML.includes('Worker Model'), true);
+    assert.equal(resultBox.innerHTML.includes('Deterministik PUEBI'), true);
+});

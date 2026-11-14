@@ -146,3 +146,82 @@ test('black-box: panel sidebar contains Personalisasi Model navigation link', fu
     $response->assertSee('Personalisasi Model');
     $response->assertSee('Roles');
 });
+
+test('black-box: transparency matrix renders all five workflow rows with allocation characteristics and transparency reasons', function () {
+    $provider = AiProvider::active()->first();
+    expect($provider)->not->toBeNull();
+
+    $response = $this->get('/panel/ai-studio/personalize?provider='.$provider->uuid);
+
+    $response->assertStatus(200);
+
+    // Row 1: Brainstorming
+    $response->assertSee('Brainstorming Ide &amp; Kerangka Bab', false);
+    $response->assertSee('Penalaran Tinggi, Konteks Luas');
+    $response->assertSee('Menghindari halusinasi pada perumusan metodologi');
+
+    // Row 2: Elaborasi
+    $response->assertSee('Elaborasi Argumen &amp; Pembahasan', false);
+    $response->assertSee('Sintesis Kritis, Koherensi Bab');
+    $response->assertSee('Memerlukan penalaran logika akademik antar bab');
+
+    // Row 3: Koreksi PUEBI
+    $response->assertSee('Koreksi Ejaan &amp; PUEBI / Gramatika', false);
+    $response->assertSee('Latensi Instan (&lt; 1s), Presisi Aturan', false);
+    $response->assertSee('Tugas leksikal deterministik hemat komputasi');
+
+    // Row 4: Format Sitasi
+    $response->assertSee('Format Sitasi &amp; Daftar Pustaka', false);
+    $response->assertSee('Format String &amp; Regex Templating', false);
+    $response->assertSee('Penataan APA/IEEE tidak membutuhkan parameter besar');
+
+    // Row 5: Ringkasan Eksekutif
+    $response->assertSee('Ringkasan Eksekutif &amp; Parafrase Cepat', false);
+    $response->assertSee('Throughput Tinggi, Biaya Rendah');
+    $response->assertSee('Memberikan respons cepat saat pengguna mengedit teks');
+});
+
+test('black-box: personalize page renders prompt blueprint elements and system prompt inputs', function () {
+    $provider = AiProvider::active()->first();
+    expect($provider)->not->toBeNull();
+
+    $response = $this->get('/panel/ai-studio/personalize?provider='.$provider->uuid);
+
+    $response->assertStatus(200);
+    $response->assertSee('frontier-system-prompt-input', false);
+    $response->assertSee('worker-system-prompt-input', false);
+    $response->assertSee('btn-inspect-prompt-brainstorming', false);
+    $response->assertSee('matrix-prompt-detail-brainstorming', false);
+    $response->assertSee('btn-inspect-prompt-grammar', false);
+    $response->assertSee('matrix-prompt-detail-grammar', false);
+    $response->assertSee('Arsitektur &amp; Prinsip Rekayasa Prompt Personalisasi', false);
+    $response->assertSee('Scientific Chain-of-Thought');
+    $response->assertSee('Zero-Overhead Response');
+});
+
+test('black-box: user can persist custom system prompts for frontier and worker models', function () {
+    $provider = AiProvider::create([
+        'name' => 'Custom Prompt Provider '.uniqid(),
+        'provider' => 'gemini',
+        'models' => ['gemini-2.0-flash', 'gemini-1.5-pro'],
+        'default_model' => 'gemini-2.0-flash',
+        'frontier_model' => 'gemini-1.5-pro',
+        'worker_model' => 'gemini-2.0-flash',
+        'is_active' => true,
+    ]);
+
+    $response = $this->post('/panel/ai-studio/personalize', [
+        'provider_uuid' => $provider->uuid,
+        'frontier_model' => 'gemini-1.5-pro',
+        'worker_model' => 'gemini-2.0-flash',
+        'frontier_system_prompt' => 'Instruksi Khusus Frontier: Analisis mendalam metodologi Scopus Q1.',
+        'worker_system_prompt' => 'Instruksi Khusus Worker: Format PUEBI super cepat tanpa basa-basi.',
+    ]);
+
+    $response->assertRedirect('/panel/ai-studio/personalize?provider='.$provider->uuid);
+    $response->assertSessionHas('success');
+
+    $provider->refresh();
+    expect($provider->frontier_system_prompt)->toBe('Instruksi Khusus Frontier: Analisis mendalam metodologi Scopus Q1.')
+        ->and($provider->worker_system_prompt)->toBe('Instruksi Khusus Worker: Format PUEBI super cepat tanpa basa-basi.');
+});

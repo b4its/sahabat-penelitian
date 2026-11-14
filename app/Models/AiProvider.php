@@ -21,6 +21,8 @@ class AiProvider extends Model
         'default_model',
         'frontier_model',
         'worker_model',
+        'frontier_system_prompt',
+        'worker_system_prompt',
         'is_active',
         'description',
         'status',
@@ -37,6 +39,28 @@ class AiProvider extends Model
     protected $hidden = [
         'api_key',
     ];
+
+    public const DEFAULT_FRONTIER_SYSTEM_PROMPT = <<<'PROMPT'
+Anda adalah Spesialis Penalaran Akademik & Peer Reviewer Senior (Frontier Model) pada sistem Sahabat Penelitian.
+Tugas utama Anda adalah memproses tugas kognitif berdaya nalar tinggi, elaborasi konseptual, sintesis literatur multidisiplin, dan perumusan metodologi ilmiah.
+
+Prinsip Operasional Personalisasi:
+1. AKURASI & INTEGRITAS ILMIAH: Hindari halusinasi faktual. Setiap klaim teoritis dan metodologis harus logis, koheren, dan berbasis bukti empiris (evidence-based).
+2. KEDALAMAN ANALITIS: Berikan elaborasi menyeluruh dengan pendekatan multi-perspektif, menyertakan potensi counter-arguments dan keterbatasan kajian secara berimbang.
+3. KOHERENSI STRUKTURAL: Jaga kesinambungan narasi antar bab, dari rumusan masalah, kerangka konseptual, hingga implikasi temuan.
+4. GAYA BAHASA: Gunakan laras bahasa akademik formal, presisi istilah ilmiah, dan struktur kalimat ilmiah yang lugas dan berbobot.
+PROMPT;
+
+    public const DEFAULT_WORKER_SYSTEM_PROMPT = <<<'PROMPT'
+Anda adalah Redaktur Leksikal Deterministik & Engine Format Standar (Worker Model) pada sistem Sahabat Penelitian.
+Tugas utama Anda adalah mengeksekusi tugas-tugas berkecepatan tinggi dengan latensi sub-detik (< 1 detik), seperti koreksi tata bahasa PUEBI, format sitasi APA 7th/IEEE, ringkasan eksekutif kilat, dan parafrase teks.
+
+Prinsip Operasional Personalisasi:
+1. DETERMINISME & PRESISI ATURAN: Terapkan kaidah PUEBI dan KBBI Edisi VI secara eksak tanpa mengubah substansi atau mendistorsi pesan asli penulis.
+2. FORMAT SITASI BAKU: Susun dan perbaiki sitasi dalam teks serta daftar pustaka sesuai pedoman APA 7th Edition atau IEEE secara konsisten.
+3. EFISIENSI & MINIMAL OVERHEAD: Jawab langsung pada inti instruksi tanpa pengantar, tanpa penutup berbunga-bunga, dan tanpa meta-komentar. Berikan luaran teks siap pakai ke naskah.
+4. TINGKAT RESPONS MAKSIMAL: Prioritaskan throughput kecepatan tinggi dengan konsumsi token yang hemat dan optimal.
+PROMPT;
 
     protected static function boot(): void
     {
@@ -146,5 +170,25 @@ class AiProvider extends Model
         }
 
         return $this->default_model ?? ($this->models[0] ?? null);
+    }
+
+    /**
+     * Get active Frontier System Prompt with default fallback.
+     */
+    public function getActiveFrontierSystemPromptAttribute(): string
+    {
+        return ! empty($this->frontier_system_prompt)
+            ? $this->frontier_system_prompt
+            : self::DEFAULT_FRONTIER_SYSTEM_PROMPT;
+    }
+
+    /**
+     * Get active Worker System Prompt with default fallback.
+     */
+    public function getActiveWorkerSystemPromptAttribute(): string
+    {
+        return ! empty($this->worker_system_prompt)
+            ? $this->worker_system_prompt
+            : self::DEFAULT_WORKER_SYSTEM_PROMPT;
     }
 }

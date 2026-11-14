@@ -233,7 +233,7 @@
             </div>
         </div>
 
-        <!-- SECTION 3: Form Alokasi Frontier Model & Worker Model -->
+        <!-- SECTION 3: Form Alokasi Frontier Model & Worker Model dengan Detail Prompt Personalisasi -->
         <form id="form-personalize" action="{{ route('panel.ai-studio.personalize.save') }}" method="POST">
             @csrf
             <input type="hidden" name="provider_uuid" id="input-provider-uuid" value="{{ $selectedProvider->uuid }}">
@@ -265,7 +265,7 @@
 
                         <!-- Role Description -->
                         <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
-                            Model dengan kapasitas parameter terbesar dan penalaran logis tertinggi. Bertanggung jawab atas sintesis konseptual, elaborasi teori, dan kritik metodologis.
+                            Model dengan kapasitas parameter terbesar dan penalaran logis tertinggi. Bertanggung jawab atas sintesis konseptual, elaborasi teori, dan kritik metodologis tanpa halusinasi fakta ilmiah.
                         </p>
 
                         <!-- Searchable Frontier Model Dropdown -->
@@ -366,6 +366,70 @@
                             </div>
                         </div>
 
+                        <!-- Technical Parameter Badges -->
+                        <div class="p-3 mb-4 rounded-xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-100 dark:border-purple-900/50">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 mb-2 flex items-center justify-between">
+                                <span><i class="fa-solid fa-sliders mr-1"></i> Parameter Komputasi Alokasi:</span>
+                                <span class="font-mono text-[9px] bg-purple-200 dark:bg-purple-900 px-1.5 py-0.5 rounded">Deep CoT Mode</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-[11px] font-mono">
+                                <div class="flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-slate-900 border border-purple-100 dark:border-purple-900/60">
+                                    <span class="text-slate-500 dark:text-slate-400">Temperature:</span>
+                                    <span class="font-bold text-purple-700 dark:text-purple-300">0.2 - 0.3</span>
+                                </div>
+                                <div class="flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-slate-900 border border-purple-100 dark:border-purple-900/60">
+                                    <span class="text-slate-500 dark:text-slate-400">Top-P:</span>
+                                    <span class="font-bold text-purple-700 dark:text-purple-300">0.90</span>
+                                </div>
+                                <div class="flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-slate-900 border border-purple-100 dark:border-purple-900/60">
+                                    <span class="text-slate-500 dark:text-slate-400">Max Tokens:</span>
+                                    <span class="font-bold text-purple-700 dark:text-purple-300">8.192</span>
+                                </div>
+                                <div class="flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-slate-900 border border-purple-100 dark:border-purple-900/60">
+                                    <span class="text-slate-500 dark:text-slate-400">Context Win:</span>
+                                    <span class="font-bold text-purple-700 dark:text-purple-300">Up to 2M</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Prompt Personalisasi Frontier Section -->
+                        <div class="mb-4 p-3.5 rounded-xl border border-purple-200 dark:border-purple-900 bg-gradient-to-b from-purple-50/40 to-white dark:from-purple-950/20 dark:to-slate-900">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <label for="frontier-system-prompt-input" class="text-xs font-bold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-terminal text-purple-600 dark:text-purple-400"></i>
+                                    System Prompt Personalisasi Frontier:
+                                </label>
+                                <div class="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onclick="copyPromptText('frontier-system-prompt-input', 'System Prompt Frontier')"
+                                        class="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/70 hover:bg-purple-200 dark:hover:bg-purple-800 text-[10px] font-bold text-purple-700 dark:text-purple-300 transition flex items-center gap-1 cursor-pointer"
+                                        title="Salin Prompt"
+                                    >
+                                        <i class="fa-solid fa-copy"></i> Salin
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onclick="resetPromptToDefault('frontier')"
+                                        class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-medium text-slate-600 dark:text-slate-400 transition"
+                                        title="Kembalikan ke prompt standar"
+                                    >
+                                        Reset
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                                Direktif sistem yang menanamkan persona peer-reviewer akademik, kewajiban penalaran saintifik terstruktur, dan penolakan halusinasi.
+                            </p>
+                            <textarea
+                                id="frontier-system-prompt-input"
+                                name="frontier_system_prompt"
+                                rows="6"
+                                class="w-full p-2.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500 leading-relaxed"
+                                placeholder="Masukkan system prompt kustom untuk model Frontier..."
+                            >{{ $selectedProvider->active_frontier_system_prompt }}</textarea>
+                        </div>
+
                         <!-- Division of Labor Tasks list -->
                         <div class="space-y-2 border-t border-slate-100 dark:border-slate-800 pt-3">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
@@ -414,7 +478,7 @@
 
                         <!-- Role Description -->
                         <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
-                            Model ramping dengan latensi instan (< 1s) dan konsumsi token minimal. Bertanggung jawab atas koreksi PUEBI, format bibliografi, parafrase cepat, dan ringkasan kilat.
+                            Model ramping dengan latensi instan (&lt; 1s) dan konsumsi token minimal. Bertanggung jawab atas koreksi PUEBI, format bibliografi, parafrase cepat, dan ringkasan kilat.
                         </p>
 
                         <!-- Searchable Worker Model Dropdown -->
@@ -515,6 +579,70 @@
                             </div>
                         </div>
 
+                        <!-- Technical Parameter Badges -->
+                        <div class="p-3 mb-4 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2 flex items-center justify-between">
+                                <span><i class="fa-solid fa-sliders mr-1"></i> Parameter Komputasi Alokasi:</span>
+                                <span class="font-mono text-[9px] bg-emerald-200 dark:bg-emerald-900 px-1.5 py-0.5 rounded">Turbo Deterministic</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-[11px] font-mono">
+                                <div class="flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-slate-900 border border-emerald-100 dark:border-emerald-900/60">
+                                    <span class="text-slate-500 dark:text-slate-400">Temperature:</span>
+                                    <span class="font-bold text-emerald-700 dark:text-emerald-300">0.0 - 0.1</span>
+                                </div>
+                                <div class="flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-slate-900 border border-emerald-100 dark:border-emerald-900/60">
+                                    <span class="text-slate-500 dark:text-slate-400">Top-P:</span>
+                                    <span class="font-bold text-emerald-700 dark:text-emerald-300">0.75</span>
+                                </div>
+                                <div class="flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-slate-900 border border-emerald-100 dark:border-emerald-900/60">
+                                    <span class="text-slate-500 dark:text-slate-400">Max Tokens:</span>
+                                    <span class="font-bold text-emerald-700 dark:text-emerald-300">2.048</span>
+                                </div>
+                                <div class="flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-slate-900 border border-emerald-100 dark:border-emerald-900/60">
+                                    <span class="text-slate-500 dark:text-slate-400">Target Latensi:</span>
+                                    <span class="font-bold text-emerald-700 dark:text-emerald-300">&lt; 800 ms</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Prompt Personalisasi Worker Section -->
+                        <div class="mb-4 p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-gradient-to-b from-emerald-50/40 to-white dark:from-emerald-950/20 dark:to-slate-900">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <label for="worker-system-prompt-input" class="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-terminal text-emerald-600 dark:text-emerald-400"></i>
+                                    System Prompt Personalisasi Worker:
+                                </label>
+                                <div class="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onclick="copyPromptText('worker-system-prompt-input', 'System Prompt Worker')"
+                                        class="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/70 hover:bg-emerald-200 dark:hover:bg-emerald-800 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 transition flex items-center gap-1 cursor-pointer"
+                                        title="Salin Prompt"
+                                    >
+                                        <i class="fa-solid fa-copy"></i> Salin
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onclick="resetPromptToDefault('worker')"
+                                        class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-medium text-slate-600 dark:text-slate-400 transition"
+                                        title="Kembalikan ke prompt standar"
+                                    >
+                                        Reset
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                                Direktif sistem yang menuntut eksekusi deterministik leksikal PUEBI, format sitasi baku, tanpa meta-komentar, dan pemrosesan sub-detik.
+                            </p>
+                            <textarea
+                                id="worker-system-prompt-input"
+                                name="worker_system_prompt"
+                                rows="6"
+                                class="w-full p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 leading-relaxed"
+                                placeholder="Masukkan system prompt kustom untuk model Worker..."
+                            >{{ $selectedProvider->active_worker_system_prompt }}</textarea>
+                        </div>
+
                         <!-- Division of Labor Tasks list -->
                         <div class="space-y-2 border-t border-slate-100 dark:border-slate-800 pt-3">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
@@ -544,7 +672,7 @@
             <div class="mt-6 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
                     <i class="fa-solid fa-shield-halved text-blue-600 dark:text-blue-400 text-sm"></i>
-                    <span>Pengaturan personalisasi tersimpan secara persisten pada basis data AI Provider.</span>
+                    <span>Pengaturan personalisasi model dan direktif system prompt tersimpan secara persisten pada basis data AI Provider.</span>
                 </div>
                 <button
                     type="submit"
@@ -557,116 +685,234 @@
             </div>
         </form>
 
-        <!-- SECTION 4: Matriks Transparansi Pembagian Beban Model (Transparency Matrix) -->
+        <!-- SECTION 4: Matriks Transparansi Alokasi Komputasi & Detail Blueprint Prompt -->
         <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-            <div class="mb-4">
-                <h2 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                    <i class="fa-solid fa-diagram-project text-blue-600 dark:text-blue-400"></i>
-                    Matriks Transparansi Alokasi Komputasi
-                </h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Transparansi penuh bagaimana sistem mengarahkan setiap instruksi ke model yang paling optimal berdasarkan beban kerja.
-                </p>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                        <i class="fa-solid fa-diagram-project text-blue-600 dark:text-blue-400"></i>
+                        Matriks Transparansi Alokasi Komputasi
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Transparansi penuh bagaimana sistem mengarahkan setiap instruksi ke model yang paling optimal berdasarkan beban kerja.
+                    </p>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold border border-blue-200 dark:border-blue-800">
+                        <i class="fa-solid fa-code text-xs"></i> 5 Alur Terpetakan
+                    </span>
+                </div>
             </div>
 
-            <div class="overflow-x-auto">
+            <!-- Transparency Matrix Table -->
+            <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                 <table class="w-full text-left text-xs border-collapse">
                     <thead>
-                        <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/60 dark:bg-slate-800/40">
+                        <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60">
                             <th class="py-3 px-4">Alur / Fitur Sistem</th>
                             <th class="py-3 px-4">Peran Job</th>
                             <th class="py-3 px-4">Model Eksekutor</th>
                             <th class="py-3 px-4">Karakteristik Alokasi</th>
                             <th class="py-3 px-4">Alasan Transparansi</th>
+                            <th class="py-3 px-4 text-center">Detail Prompt</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                        <tr>
-                            <td class="py-3 px-4 font-semibold text-slate-900 dark:text-white">
-                                <i class="fa-solid fa-lightbulb text-purple-500 mr-1.5"></i>
-                                Brainstorming Ide & Kerangka Bab
-                            </td>
-                            <td class="py-3 px-4">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                                    Frontier Model
-                                </span>
-                            </td>
-                            <td class="py-3 px-4 font-mono font-bold text-purple-700 dark:text-purple-400" id="matrix-frontier-model-1">
-                                {{ $selectedProvider->active_frontier_model }}
-                            </td>
-                            <td class="py-3 px-4 text-slate-500">Penalaran Tinggi, Konteks Luas</td>
-                            <td class="py-3 px-4 text-slate-500">Menghindari halusinasi pada perumusan metodologi</td>
-                        </tr>
-                        <tr>
-                            <td class="py-3 px-4 font-semibold text-slate-900 dark:text-white">
-                                <i class="fa-solid fa-pen-nib text-purple-500 mr-1.5"></i>
-                                Elaborasi Argumen & Pembahasan
-                            </td>
-                            <td class="py-3 px-4">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                                    Frontier Model
-                                </span>
-                            </td>
-                            <td class="py-3 px-4 font-mono font-bold text-purple-700 dark:text-purple-400" id="matrix-frontier-model-2">
-                                {{ $selectedProvider->active_frontier_model }}
-                            </td>
-                            <td class="py-3 px-4 text-slate-500">Sintesis Kritis, Koherensi Bab</td>
-                            <td class="py-3 px-4 text-slate-500">Memerlukan penalaran logika akademik antar bab</td>
-                        </tr>
-                        <tr>
-                            <td class="py-3 px-4 font-semibold text-slate-900 dark:text-white">
-                                <i class="fa-solid fa-screwdriver-wrench text-emerald-500 mr-1.5"></i>
-                                Koreksi Ejaan & PUEBI / Gramatika
-                            </td>
-                            <td class="py-3 px-4">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                    Worker Model
-                                </span>
-                            </td>
-                            <td class="py-3 px-4 font-mono font-bold text-emerald-700 dark:text-emerald-400" id="matrix-worker-model-1">
-                                {{ $selectedProvider->active_worker_model }}
-                            </td>
-                            <td class="py-3 px-4 text-slate-500">Latensi Instan (&lt; 1s), Presisi Aturan</td>
-                            <td class="py-3 px-4 text-slate-500">Tugas leksikal deterministik hemat komputasi</td>
-                        </tr>
-                        <tr>
-                            <td class="py-3 px-4 font-semibold text-slate-900 dark:text-white">
-                                <i class="fa-solid fa-quote-right text-emerald-500 mr-1.5"></i>
-                                Format Sitasi & Daftar Pustaka
-                            </td>
-                            <td class="py-3 px-4">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                    Worker Model
-                                </span>
-                            </td>
-                            <td class="py-3 px-4 font-mono font-bold text-emerald-700 dark:text-emerald-400" id="matrix-worker-model-2">
-                                {{ $selectedProvider->active_worker_model }}
-                            </td>
-                            <td class="py-3 px-4 text-slate-500">Format String & Regex Templating</td>
-                            <td class="py-3 px-4 text-slate-500">Penataan APA/IEEE tidak membutuhkan parameter besar</td>
-                        </tr>
-                        <tr>
-                            <td class="py-3 px-4 font-semibold text-slate-900 dark:text-white">
-                                <i class="fa-solid fa-file-pen text-emerald-500 mr-1.5"></i>
-                                Ringkasan Eksekutif & Parafrase Cepat
-                            </td>
-                            <td class="py-3 px-4">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                    Worker Model
-                                </span>
-                            </td>
-                            <td class="py-3 px-4 font-mono font-bold text-emerald-700 dark:text-emerald-400" id="matrix-worker-model-3">
-                                {{ $selectedProvider->active_worker_model }}
-                            </td>
-                            <td class="py-3 px-4 text-slate-500">Throughput Tinggi, Biaya Rendah</td>
-                            <td class="py-3 px-4 text-slate-500">Memberikan respons cepat saat pengguna mengedit teks</td>
-                        </tr>
+                        @foreach($transparencyMatrix as $row)
+                            @php
+                                $isFrontier = ($row['role_type'] === 'frontier');
+                                $activeModel = $isFrontier ? $selectedProvider->active_frontier_model : $selectedProvider->active_worker_model;
+                                $matrixModelId = match($row['id']) {
+                                    'brainstorming' => 'matrix-frontier-model-1',
+                                    'elaborate' => 'matrix-frontier-model-2',
+                                    'grammar' => 'matrix-worker-model-1',
+                                    'citation' => 'matrix-worker-model-2',
+                                    'summarize' => 'matrix-worker-model-3',
+                                    default => 'matrix-model-'.$row['id'],
+                                };
+                            @endphp
+                            <!-- Main Row -->
+                            <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                                <td class="py-3 px-4 font-semibold text-slate-900 dark:text-white">
+                                    <i class="{{ $row['icon'] }} mr-1.5"></i>
+                                    {{ $row['name'] }}
+                                </td>
+                                <td class="py-3 px-4">
+                                    @if($isFrontier)
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 border border-purple-200 dark:border-purple-800 inline-flex items-center gap-1">
+                                            <i class="fa-solid fa-brain text-[9px]"></i> Frontier Model
+                                        </span>
+                                    @else
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1">
+                                            <i class="fa-solid fa-bolt text-[9px]"></i> Worker Model
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="py-3 px-4 font-mono font-bold {{ $isFrontier ? 'text-purple-700 dark:text-purple-400' : 'text-emerald-700 dark:text-emerald-400' }}" id="{{ $matrixModelId }}">
+                                    {{ $activeModel }}
+                                </td>
+                                <td class="py-3 px-4 text-slate-600 dark:text-slate-300 font-medium">
+                                    {{ $row['allocation_characteristics'] }}
+                                </td>
+                                <td class="py-3 px-4 text-slate-500 dark:text-slate-400">
+                                    {{ $row['transparency_reason'] }}
+                                </td>
+                                <td class="py-3 px-4 text-center">
+                                    <button
+                                        type="button"
+                                        onclick="toggleRowPromptDetail('{{ $row['id'] }}')"
+                                        id="btn-inspect-prompt-{{ $row['id'] }}"
+                                        class="px-2.5 py-1 rounded-lg border {{ $isFrontier ? 'border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 bg-purple-50/50 dark:bg-purple-950/40 hover:bg-purple-100' : 'border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/40 hover:bg-emerald-100' }} text-[11px] font-semibold transition flex items-center gap-1.5 mx-auto cursor-pointer"
+                                        aria-expanded="false"
+                                    >
+                                        <i class="fa-solid fa-code text-[10px]"></i>
+                                        <span>Blueprint Prompt</span>
+                                        <i id="chevron-prompt-{{ $row['id'] }}" class="fa-solid fa-chevron-down text-[9px] transition-transform duration-150"></i>
+                                    </button>
+                                </td>
+                            </tr>
+
+                            <!-- Expandable Prompt Detail Row -->
+                            <tr id="matrix-prompt-detail-{{ $row['id'] }}" class="hidden bg-slate-50/60 dark:bg-slate-950/50 border-b border-slate-200 dark:border-slate-800">
+                                <td colspan="6" class="p-4 sm:p-5">
+                                    <div class="rounded-xl border {{ $isFrontier ? 'border-purple-200 dark:border-purple-900 bg-purple-50/30 dark:bg-purple-950/20' : 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/30 dark:bg-emerald-950/20' }} p-4 space-y-4">
+                                        <!-- Header Detail -->
+                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                                            <div class="flex items-center gap-2">
+                                                <span class="w-6 h-6 rounded-md {{ $isFrontier ? 'bg-purple-200 dark:bg-purple-900 text-purple-800 dark:text-purple-200' : 'bg-emerald-200 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200' }} flex items-center justify-center text-xs">
+                                                    <i class="{{ $row['icon'] }}"></i>
+                                                </span>
+                                                <h4 class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">
+                                                    Cetak Biru Prompt: {{ $row['name'] }}
+                                                </h4>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                                                    Temp: {{ $row['temperature'] }} | MaxTokens: {{ $row['max_tokens'] }} | Target: {{ $row['latency_target'] }}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onclick="copyRawText(`{{ addslashes($row['prompt_blueprint']) }}`, 'Blueprint Prompt {{ $row['name'] }}')"
+                                                    class="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    <i class="fa-solid fa-copy"></i> Salin Blueprint
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <!-- Blueprint Prompt Box -->
+                                        <div>
+                                            <div class="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                                                <i class="fa-solid fa-file-code {{ $isFrontier ? 'text-purple-600' : 'text-emerald-600' }}"></i>
+                                                Template Prompt yang Diinjeksikan ke Model:
+                                            </div>
+                                            <pre class="p-3 rounded-lg bg-slate-900 text-slate-100 text-xs font-mono leading-relaxed overflow-x-auto whitespace-pre-wrap select-all">{{ $row['prompt_blueprint'] }}</pre>
+                                        </div>
+
+                                        <!-- Real Example: Input & Expected Output Payload -->
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                                            <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
+                                                    <i class="fa-solid fa-arrow-right-to-bracket text-blue-500"></i> Contoh Input Payload (Konteks Pengguna):
+                                                </div>
+                                                <p class="font-mono text-slate-700 dark:text-slate-300 text-[11px] leading-relaxed">
+                                                    "{{ $row['sample_input'] }}"
+                                                </p>
+                                            </div>
+                                            <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
+                                                    <i class="fa-solid fa-arrow-right-from-bracket text-emerald-500"></i> Contoh Luaran Model Terverifikasi:
+                                                </div>
+                                                <p class="font-mono text-slate-700 dark:text-slate-300 text-[11px] leading-relaxed">
+                                                    "{{ $row['sample_output'] }}"
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
                     </tbody>
                 </table>
             </div>
         </div>
 
-        <!-- SECTION 5: Simulasi Interaktif Alokasi Tugas (Interactive Dispatch Tester) -->
+        <!-- SECTION 5: Cetak Biru Arsitektur Prompt Personalisasi (Prompt Engineering Blueprints) -->
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div class="mb-4">
+                <h3 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-compass-drafting text-blue-600 dark:text-blue-400"></i>
+                    Arsitektur &amp; Prinsip Rekayasa Prompt Personalisasi
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Memahami bagaimana rancangan prompt pada masing-masing peran memaksimalkan kualitas riset ilmiah dan memangkas waktu respons.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+                <!-- Blueprint Frontier Box -->
+                <div class="p-4 rounded-xl border border-purple-200 dark:border-purple-900/60 bg-purple-50/30 dark:bg-purple-950/20 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 font-bold text-purple-900 dark:text-purple-200 text-sm mb-2">
+                            <span class="w-6 h-6 rounded bg-purple-200 dark:bg-purple-900 text-purple-800 dark:text-purple-200 flex items-center justify-center text-xs">
+                                <i class="fa-solid fa-brain"></i>
+                            </span>
+                            Frontier Prompt Blueprint (Penalaran Kritis)
+                        </div>
+                        <ul class="space-y-2 text-slate-600 dark:text-slate-300 leading-relaxed">
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check text-purple-600 mt-0.5 shrink-0"></i>
+                                <span><strong>Scientific Chain-of-Thought (CoT):</strong> Prompt menginstruksikan model untuk memecah masalah penelitian ke dalam tahapan premis, telaah bukti empiris, dan deduksi logis sebelum memberikan kesimpulan.</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check text-purple-600 mt-0.5 shrink-0"></i>
+                                <span><strong>Pencegahan Halusinasi Metodologis:</strong> Diberikan restriksi ketat agar model tidak mengarang rujukan atau mengklaim signifikansi statistik tanpa landasan data primer/sekunder yang sah.</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check text-purple-600 mt-0.5 shrink-0"></i>
+                                <span><strong>Koherensi Antar Bab:</strong> Memanfaatkan jendela konteks besar (hingga 2M tokens) untuk menjaga konsistensi istilah teknis dan hipotesis dari bab pendahuluan hingga penutup.</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-purple-100 dark:border-purple-900/40 text-[11px] text-purple-700 dark:text-purple-300 font-semibold flex items-center justify-between">
+                        <span>Fokus Utama: Bobot Akademik</span>
+                        <span>Estimasi Token: Tinggi</span>
+                    </div>
+                </div>
+
+                <!-- Blueprint Worker Box -->
+                <div class="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/30 dark:bg-emerald-950/20 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 font-bold text-emerald-900 dark:text-emerald-200 text-sm mb-2">
+                            <span class="w-6 h-6 rounded bg-emerald-200 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200 flex items-center justify-center text-xs">
+                                <i class="fa-solid fa-bolt"></i>
+                            </span>
+                            Worker Prompt Blueprint (Kecepatan Deterministik)
+                        </div>
+                        <ul class="space-y-2 text-slate-600 dark:text-slate-300 leading-relaxed">
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check text-emerald-600 mt-0.5 shrink-0"></i>
+                                <span><strong>Zero-Overhead Response:</strong> Prompt melarang salam pembuka, kesimpulan basa-basi, atau meta-komentar sehingga teks hasil koreksi langsung dapat ditransklusikan ke editor tanpa pembersihan manual.</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check text-emerald-600 mt-0.5 shrink-0"></i>
+                                <span><strong>Presisi Leksikal & Regex Parsing:</strong> Menjamin kepatuhan 100% pada kaidah baku PUEBI dan pola penataan sitasi APA 7th / IEEE dengan suhu deterministik (Temperature = 0.0).</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check text-emerald-600 mt-0.5 shrink-0"></i>
+                                <span><strong>Sub-Second Latency (&lt; 1 Detik):</strong> Perintah difokuskan pada manipulasi teks lokal sehingga waktu transmisi token awal (Time-to-First-Token) ditekan hingga di bawah 800 milidetik.</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-emerald-100 dark:border-emerald-900/40 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold flex items-center justify-between">
+                        <span>Fokus Utama: Efisiensi Latensi</span>
+                        <span>Estimasi Token: Minimal</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 6: Simulasi Interaktif Alokasi Tugas (Interactive Dispatch Tester) -->
         <div class="p-6 rounded-2xl bg-gradient-to-br from-slate-50 to-blue-50/40 dark:from-slate-900 dark:to-slate-800/80 border border-blue-100 dark:border-blue-900/40 shadow-xs">
             <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">
                 <i class="fa-solid fa-vial-circle-check"></i>
@@ -676,7 +922,7 @@
                 Uji Coba Alokasi Permintaan Otomatis
             </h3>
             <p class="text-xs text-slate-600 dark:text-slate-400 mb-4 max-w-2xl">
-                Ketik atau pilih contoh instruksi di bawah ini untuk melihat bagaimana sistem mengklasifikasikan dan merutekan tugas ke model yang tepat secara transparan.
+                Ketik atau pilih contoh instruksi di bawah ini untuk melihat bagaimana sistem mengklasifikasikan, merutekan ke model yang tepat, serta memilih cetak biru prompt yang sesuai secara transparan.
             </p>
 
             <!-- Sample Action Buttons -->
@@ -685,28 +931,28 @@
                 <button
                     type="button"
                     onclick="simulateRouting('Kembangkan hipotesis alternatif untuk variabel terikat pada bab 4')"
-                    class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+                    class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
                 >
                     <i class="fa-solid fa-brain text-purple-500 mr-1"></i> Evaluasi Hipotesis
                 </button>
                 <button
                     type="button"
                     onclick="simulateRouting('Perbaiki ejaan kata analisa, sistim, dan jadual')"
-                    class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+                    class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
                 >
                     <i class="fa-solid fa-bolt text-emerald-500 mr-1"></i> Periksa PUEBI
                 </button>
                 <button
                     type="button"
                     onclick="simulateRouting('Format daftar pustaka jurnal IEEE dari data kutipan')"
-                    class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+                    class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
                 >
                     <i class="fa-solid fa-bolt text-emerald-500 mr-1"></i> Format Sitasi IEEE
                 </button>
                 <button
                     type="button"
                     onclick="simulateRouting('Sintesis hubungan antara teori disrupsi inovasi dengan temuan lapangan')"
-                    class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+                    class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
                 >
                     <i class="fa-solid fa-brain text-purple-500 mr-1"></i> Sintesis Teori
                 </button>
@@ -732,7 +978,7 @@
             </div>
 
             <!-- Result Box -->
-            <div id="simulator-result" class="hidden mt-3 p-3.5 rounded-xl border text-xs animate-in fade-in">
+            <div id="simulator-result" class="hidden mt-3 p-4 rounded-xl border text-xs animate-in fade-in">
                 <!-- Dynamically populated -->
             </div>
         </div>
@@ -759,8 +1005,19 @@
 
 </div>
 
+<!-- Floating Toast Notification Container -->
+<div id="toast-personalize" class="fixed bottom-5 right-5 z-50 transform transition-all duration-200 opacity-0 pointer-events-none translate-y-2">
+    <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl border border-slate-700">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toast-personalize-message">Berhasil disalin!</span>
+    </div>
+</div>
+
 <!-- Client-side Interactive Search & Selection Logic -->
 <script>
+    const DEFAULT_FRONTIER_PROMPT = @json(\App\Models\AiProvider::DEFAULT_FRONTIER_SYSTEM_PROMPT);
+    const DEFAULT_WORKER_PROMPT = @json(\App\Models\AiProvider::DEFAULT_WORKER_SYSTEM_PROMPT);
+
     // Toggle Searchable Provider Dropdown
     function togglePersonalizeProviderDropdown() {
         const dropdown = document.getElementById('personalize-provider-dropdown');
@@ -996,6 +1253,93 @@
         toggleWorkerModelDropdown();
     }
 
+    // Toggle Expandable Prompt Detail in Matrix
+    function toggleRowPromptDetail(id) {
+        const row = document.getElementById('matrix-prompt-detail-' + id);
+        const chevron = document.getElementById('chevron-prompt-' + id);
+        const btn = document.getElementById('btn-inspect-prompt-' + id);
+        if (!row) return;
+
+        const isHidden = row.classList.contains('hidden');
+        if (isHidden) {
+            row.classList.remove('hidden');
+            if (chevron) chevron.classList.add('rotate-180');
+            if (btn) btn.setAttribute('aria-expanded', 'true');
+        } else {
+            row.classList.add('hidden');
+            if (chevron) chevron.classList.remove('rotate-180');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    // Copy to clipboard helper with toast
+    function copyPromptText(textareaId, label) {
+        const el = document.getElementById(textareaId);
+        if (!el) return;
+        copyRawText(el.value, label);
+    }
+
+    function copyRawText(text, label) {
+        if (!text) return;
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(() => {
+                showToastNotification(`${label} berhasil disalin ke papan klip!`);
+            }).catch(() => {
+                fallbackCopy(text, label);
+            });
+        } else {
+            fallbackCopy(text, label);
+        }
+    }
+
+    function fallbackCopy(text, label) {
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.opacity = '0';
+        document.body.appendChild(textArea);
+        textArea.select();
+        try {
+            document.execCommand('copy');
+            showToastNotification(`${label} berhasil disalin ke papan klip!`);
+        } catch (err) {
+            alert('Gagal menyalin teks secara otomatis.');
+        }
+        document.body.removeChild(textArea);
+    }
+
+    function showToastNotification(message) {
+        const toast = document.getElementById('toast-personalize');
+        const text = document.getElementById('toast-personalize-message');
+        if (!toast || !text) return;
+
+        text.textContent = message;
+        toast.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+
+        setTimeout(() => {
+            toast.classList.remove('opacity-100', 'translate-y-0');
+            toast.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
+        }, 3000);
+    }
+
+    function resetPromptToDefault(role) {
+        if (role === 'frontier') {
+            const input = document.getElementById('frontier-system-prompt-input');
+            if (input) {
+                input.value = DEFAULT_FRONTIER_PROMPT;
+                showToastNotification('System Prompt Frontier dikembalikan ke bawaan.');
+            }
+        } else if (role === 'worker') {
+            const input = document.getElementById('worker-system-prompt-input');
+            if (input) {
+                input.value = DEFAULT_WORKER_PROMPT;
+                showToastNotification('System Prompt Worker dikembalikan ke bawaan.');
+            }
+        }
+    }
+
     // Dynamic asynchronous model loader
     async function loadProviderModelsAsync(uuid) {
         try {
@@ -1078,6 +1422,16 @@
                         <span class="truncate">${escapeHtml(data.worker_model)}</span>
                     `;
                 }
+
+                if (data.frontier_system_prompt) {
+                    const fPromptEl = document.getElementById('frontier-system-prompt-input');
+                    if (fPromptEl) fPromptEl.value = data.frontier_system_prompt;
+                }
+
+                if (data.worker_system_prompt) {
+                    const wPromptEl = document.getElementById('worker-system-prompt-input');
+                    if (wPromptEl) wPromptEl.value = data.worker_system_prompt;
+                }
             }
         } catch (e) {
             console.error('Failed to load provider models async', e);
@@ -1136,7 +1490,7 @@
         }
     });
 
-    // Interactive Dispatch Simulator
+    // Interactive Dispatch Simulator with Prompt Blueprint Transparency
     function simulateRouting(query) {
         if (!query || !query.trim()) return;
         document.getElementById('simulator-input').value = query;
@@ -1154,7 +1508,7 @@
         resultBox.classList.remove('hidden');
 
         if (isFrontier) {
-            resultBox.className = 'mt-3 p-4 rounded-xl border bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200 animate-in fade-in';
+            resultBox.className = 'mt-3 p-4 rounded-xl border bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200 animate-in fade-in space-y-2';
             resultBox.innerHTML = `
                 <div class="flex items-start gap-3">
                     <span class="w-8 h-8 rounded-lg bg-purple-200 dark:bg-purple-900 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0">
@@ -1168,15 +1522,18 @@
                             <span class="font-mono text-xs font-bold text-purple-700 dark:text-purple-300">
                                 (${escapeHtml(frontierModel)})
                             </span>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-purple-100 dark:bg-purple-900/60 font-semibold text-purple-800 dark:text-purple-200">
+                                Temp: 0.25 | MaxTokens: 8192 | CoT: Aktif
+                            </span>
                         </div>
                         <p class="text-xs text-purple-800 dark:text-purple-300 mt-1 leading-relaxed">
-                            Permintaan ini membutuhkan penalaran analitis tinggi dan evaluasi konseptual mendalam. Sistem menggunakan <strong>${escapeHtml(frontierModel)}</strong> untuk menjamin kualitas argumen ilmiah tanpa halusinasi.
+                            Permintaan ini membutuhkan penalaran analitis tinggi dan evaluasi konseptual mendalam. Sistem menggunakan <strong>${escapeHtml(frontierModel)}</strong> dengan Blueprint Prompt CoT untuk menjamin kualitas argumen ilmiah tanpa halusinasi.
                         </p>
                     </div>
                 </div>
             `;
         } else {
-            resultBox.className = 'mt-3 p-4 rounded-xl border bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 animate-in fade-in';
+            resultBox.className = 'mt-3 p-4 rounded-xl border bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 animate-in fade-in space-y-2';
             resultBox.innerHTML = `
                 <div class="flex items-start gap-3">
                     <span class="w-8 h-8 rounded-lg bg-emerald-200 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
@@ -1190,9 +1547,12 @@
                             <span class="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300">
                                 (${escapeHtml(workerModel)})
                             </span>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 font-semibold text-emerald-800 dark:text-emerald-200">
+                                Temp: 0.05 | MaxTokens: 2048 | Latensi: &lt; 800ms
+                            </span>
                         </div>
                         <p class="text-xs text-emerald-800 dark:text-emerald-300 mt-1 leading-relaxed">
-                            Permintaan ini bersifat formatif / deterministik berkecepatan tinggi. Sistem menggunakan <strong>${escapeHtml(workerModel)}</strong> untuk memberikan eksekusi instan (&lt; 1 detik) dengan penghematan token komputasi.
+                            Permintaan ini bersifat formatif / deterministik berkecepatan tinggi. Sistem menggunakan <strong>${escapeHtml(workerModel)}</strong> dengan Blueprint Prompt Leksikal untuk memberikan eksekusi instan (&lt; 1 detik) dengan penghematan token komputasi.
                         </p>
                     </div>
                 </div>

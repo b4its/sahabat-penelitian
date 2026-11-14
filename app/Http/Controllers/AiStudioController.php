@@ -484,6 +484,13 @@ class AiStudioController extends Controller
                 'badge_color' => 'bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border-purple-200 dark:border-purple-800',
                 'icon' => 'fa-solid fa-brain',
                 'summary' => 'Didedikasikan untuk tugas kognitif bernalar tinggi, sintesis argumentasi ilmiah, orkestrasi bab dokumen, dan analisis hipotesis.',
+                'hyperparameters' => [
+                    'temperature' => '0.2 - 0.3 (Stabilitas Penalaran Tinggi)',
+                    'top_p' => '0.90 (Kosa Kata Ilmiah Kaya)',
+                    'max_tokens' => '8.192 Tokens (Tuntas & Mendalam)',
+                    'context_window' => '128K - 2M Tokens (Long Document Context)',
+                    'reasoning_mode' => 'Chain-of-Thought (CoT) Aktif',
+                ],
                 'tasks' => [
                     [
                         'name' => 'Brainstorming Ide & Kerangka Bab',
@@ -514,6 +521,13 @@ class AiStudioController extends Controller
                 'badge_color' => 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
                 'icon' => 'fa-solid fa-bolt-lightning',
                 'summary' => 'Didedikasikan untuk tugas mikro berkecepatan tinggi, penyelarasan format tata bahasa baku PUEBI, dan penataan sitasi instan.',
+                'hyperparameters' => [
+                    'temperature' => '0.0 - 0.1 (Deterministik Absolut)',
+                    'top_p' => '0.75 (Fokus Leksikal Presisi)',
+                    'max_tokens' => '2.048 Tokens (Hemat & Efisien)',
+                    'context_window' => '32K - 128K Tokens (Fast Buffer)',
+                    'latency_target' => 'Sub-Detik (< 1 Detik / < 800ms)',
+                ],
                 'tasks' => [
                     [
                         'name' => 'Koreksi Ejaan & PUEBI (Gramatika)',
@@ -539,10 +553,99 @@ class AiStudioController extends Controller
             ],
         ];
 
+        $transparencyMatrix = [
+            [
+                'id' => 'brainstorming',
+                'name' => 'Brainstorming Ide & Kerangka Bab',
+                'icon' => 'fa-solid fa-lightbulb text-purple-500',
+                'role' => 'Frontier Model',
+                'role_type' => 'frontier',
+                'model_key' => 'frontier',
+                'allocation_characteristics' => 'Penalaran Tinggi, Konteks Luas',
+                'transparency_reason' => 'Menghindari halusinasi pada perumusan metodologi',
+                'temperature' => '0.3',
+                'top_p' => '0.90',
+                'max_tokens' => '4.096',
+                'latency_target' => '2-5 detik',
+                'prompt_blueprint' => "Sebagai konsultan metodologi penelitian ilmiah senior, rancang kerangka naskah komprehensif untuk topik: '{{topic}}'. Uraikan: (1) Latar belakang empiris dan research gap, (2) Pertanyaan penelitian utama, (3) Hipotesis teoritis teruji, (4) Pendekatan metodologi valid beserta pencegahan bias.",
+                'sample_input' => 'Kembangkan kerangka bab 1 untuk penelitian pengaruh komputasi kuantum terhadap keamanan kriptografi pasca-kuantum.',
+                'sample_output' => '1. Latar Belakang & Urgensi: Kerentanan algoritma RSA/ECC terhadap algoritma Shor... 2. Rumusan Masalah: Bagaimana efektivitas Lattice-based cryptography?... 3. Kerangka Teori: Standar NIST PQC...',
+            ],
+            [
+                'id' => 'elaborate',
+                'name' => 'Elaborasi Argumen & Pembahasan',
+                'icon' => 'fa-solid fa-pen-nib text-purple-500',
+                'role' => 'Frontier Model',
+                'role_type' => 'frontier',
+                'model_key' => 'frontier',
+                'allocation_characteristics' => 'Sintesis Kritis, Koherensi Bab',
+                'transparency_reason' => 'Memerlukan penalaran logika akademik antar bab',
+                'temperature' => '0.25',
+                'top_p' => '0.90',
+                'max_tokens' => '8.192',
+                'latency_target' => '3-7 detik',
+                'prompt_blueprint' => "Perdalam dan elaborasi argumentasi ilmiah pada naskah berikut: '{{selection}}'. Hubungkan proposisi dengan kerangka konseptual yang relevan, perjelas logika deduktif/induktif antar paragraf, diskusikan bukti penguat empiris, dan sertakan analisis counter-arguments.",
+                'sample_input' => 'Implementasi model agen cerdas berbasis LLM secara signifikan menekan waktu pembuatan draf awal naskah ilmiah.',
+                'sample_output' => 'Pernyataan ini mencerminkan transisi paradigma dari otomasi parsial menuju augmentasi kognitif. Berdasarkan temuan empiris, reduksi waktu hingga 68% dicapai bukan melalui pemangkasan telaah kritis melainkan akselerasi sintesis awal...',
+            ],
+            [
+                'id' => 'grammar',
+                'name' => 'Koreksi Ejaan & PUEBI / Gramatika',
+                'icon' => 'fa-solid fa-screwdriver-wrench text-emerald-500',
+                'role' => 'Worker Model',
+                'role_type' => 'worker',
+                'model_key' => 'worker',
+                'allocation_characteristics' => 'Latensi Instan (< 1s), Presisi Aturan',
+                'transparency_reason' => 'Tugas leksikal deterministik hemat komputasi',
+                'temperature' => '0.0',
+                'top_p' => '0.70',
+                'max_tokens' => '2.048',
+                'latency_target' => '< 800 ms',
+                'prompt_blueprint' => "Periksa dan koreksi teks masukan berikut secara deterministik sesuai standar PUEBI dan KBBI Edisi VI: '{{text}}'. Perbaiki kata non-baku, tipo, kesalahan partikel/tanda hubung, dan tanda baca. Kembalikan langsung teks yang sudah dibetulkan tanpa kalimat pembuka atau penutup.",
+                'sample_input' => 'analisa ini membuktikan sistim yang di kembangkan sangat efektip dan meminimalisir jadual terlambat.',
+                'sample_output' => 'Analisis ini membuktikan sistem yang dikembangkan sangat efektif dan meminimalkan jadwal yang terlambat.',
+            ],
+            [
+                'id' => 'citation',
+                'name' => 'Format Sitasi & Daftar Pustaka',
+                'icon' => 'fa-solid fa-quote-right text-emerald-500',
+                'role' => 'Worker Model',
+                'role_type' => 'worker',
+                'model_key' => 'worker',
+                'allocation_characteristics' => 'Format String & Regex Templating',
+                'transparency_reason' => 'Penataan APA/IEEE tidak membutuhkan parameter besar',
+                'temperature' => '0.05',
+                'top_p' => '0.75',
+                'max_tokens' => '1.024',
+                'latency_target' => '< 600 ms',
+                'prompt_blueprint' => "Format data referensi berikut menjadi entri sitasi akademik baku standar {{style: APA 7th|IEEE}}: '{{reference_data}}'. Tata urutan nama belakang penulis, inisial, tahun, judul miring, nama terbitan berkala, volume, nomor, halaman, dan identifikasi DOI secara konsisten.",
+                'sample_input' => 'John Doe and Jane Smith 2024 AI in Research Journal of Science vol 12 issue 3 pp 45-60 doi:10.1234/js.2024.01',
+                'sample_output' => 'Doe, J., & Smith, J. (2024). AI in Research. Journal of Science, 12(3), 45–60. https://doi.org/10.1234/js.2024.01',
+            ],
+            [
+                'id' => 'summarize',
+                'name' => 'Ringkasan Eksekutif & Parafrase Cepat',
+                'icon' => 'fa-solid fa-file-pen text-emerald-500',
+                'role' => 'Worker Model',
+                'role_type' => 'worker',
+                'model_key' => 'worker',
+                'allocation_characteristics' => 'Throughput Tinggi, Biaya Rendah',
+                'transparency_reason' => 'Memberikan respons cepat saat pengguna mengedit teks',
+                'temperature' => '0.2',
+                'top_p' => '0.80',
+                'max_tokens' => '1.536',
+                'latency_target' => '< 1.2 detik',
+                'prompt_blueprint' => "Ringkas teks berikut menjadi intisari eksekutif dalam {{sentence_count}} kalimat lugas bergaya formal: '{{context}}'. Ambil poin esensial, fakta angka, dan kesimpulan utama tanpa menambahkan spekulasi baru.",
+                'sample_input' => 'Penelitian ini melibatkan 500 responden selama periode enam bulan dari Januari hingga Juni 2026...',
+                'sample_output' => 'Studi terhadap 500 responden selama semester pertama 2026 menyimpulkan adanya kenaikan produktivitas sebesar 34% berkat pemanfaatan sistem kecerdasan terdistribusi.',
+            ],
+        ];
+
         return view('panel.ai-studio.personalize', [
             'providers' => $providers,
             'selectedProvider' => $selectedProvider,
             'divisionOfLabor' => $divisionOfLabor,
+            'transparencyMatrix' => $transparencyMatrix,
         ]);
     }
 
@@ -555,14 +658,26 @@ class AiStudioController extends Controller
             'provider_uuid' => ['required', 'string', 'exists:ai_providers,uuid'],
             'frontier_model' => ['required', 'string', 'max:100'],
             'worker_model' => ['required', 'string', 'max:100'],
+            'frontier_system_prompt' => ['nullable', 'string'],
+            'worker_system_prompt' => ['nullable', 'string'],
         ]);
 
         $provider = AiProvider::where('uuid', $validated['provider_uuid'])->firstOrFail();
 
-        $provider->update([
+        $updateData = [
             'frontier_model' => $validated['frontier_model'],
             'worker_model' => $validated['worker_model'],
-        ]);
+        ];
+
+        if ($request->has('frontier_system_prompt')) {
+            $updateData['frontier_system_prompt'] = $validated['frontier_system_prompt'];
+        }
+
+        if ($request->has('worker_system_prompt')) {
+            $updateData['worker_system_prompt'] = $validated['worker_system_prompt'];
+        }
+
+        $provider->update($updateData);
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -573,6 +688,8 @@ class AiStudioController extends Controller
                     'name' => $provider->name,
                     'frontier_model' => $provider->frontier_model,
                     'worker_model' => $provider->worker_model,
+                    'frontier_system_prompt' => $provider->active_frontier_system_prompt,
+                    'worker_system_prompt' => $provider->active_worker_system_prompt,
                 ],
             ]);
         }
@@ -599,6 +716,8 @@ class AiStudioController extends Controller
             'default_model' => $provider->default_model,
             'frontier_model' => $provider->active_frontier_model,
             'worker_model' => $provider->active_worker_model,
+            'frontier_system_prompt' => $provider->active_frontier_system_prompt,
+            'worker_system_prompt' => $provider->active_worker_system_prompt,
         ]);
     }
 

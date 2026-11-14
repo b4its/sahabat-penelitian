@@ -440,12 +440,21 @@ class AiStudioWhiteBoxTest extends TestCase
         $this->assertArrayHasKey('providers', $view->getData());
         $this->assertArrayHasKey('selectedProvider', $view->getData());
         $this->assertArrayHasKey('divisionOfLabor', $view->getData());
+        $this->assertArrayHasKey('transparencyMatrix', $view->getData());
 
         $division = $view->getData()['divisionOfLabor'];
         $this->assertArrayHasKey('frontier', $division);
         $this->assertArrayHasKey('worker', $division);
         $this->assertNotEmpty($division['frontier']['tasks']);
         $this->assertNotEmpty($division['worker']['tasks']);
+
+        $matrix = $view->getData()['transparencyMatrix'];
+        $this->assertCount(5, $matrix);
+        $this->assertEquals('Brainstorming Ide & Kerangka Bab', $matrix[0]['name']);
+        $this->assertEquals('Frontier Model', $matrix[0]['role']);
+        $this->assertEquals('Penalaran Tinggi, Konteks Luas', $matrix[0]['allocation_characteristics']);
+        $this->assertEquals('Menghindari halusinasi pada perumusan metodologi', $matrix[0]['transparency_reason']);
+        $this->assertNotEmpty($matrix[0]['prompt_blueprint']);
     }
 
     /**
@@ -466,6 +475,8 @@ class AiStudioWhiteBoxTest extends TestCase
             'provider_uuid' => $provider->uuid,
             'frontier_model' => 'gemini-1.5-pro',
             'worker_model' => 'gemini-1.5-flash',
+            'frontier_system_prompt' => 'Custom Frontier Directive Test',
+            'worker_system_prompt' => 'Custom Worker Directive Test',
         ]);
         $request->headers->set('Accept', 'application/json');
 
@@ -476,10 +487,32 @@ class AiStudioWhiteBoxTest extends TestCase
         $this->assertTrue($data['success']);
         $this->assertEquals('gemini-1.5-pro', $data['provider']['frontier_model']);
         $this->assertEquals('gemini-1.5-flash', $data['provider']['worker_model']);
+        $this->assertEquals('Custom Frontier Directive Test', $data['provider']['frontier_system_prompt']);
+        $this->assertEquals('Custom Worker Directive Test', $data['provider']['worker_system_prompt']);
 
         $provider->refresh();
         $this->assertEquals('gemini-1.5-pro', $provider->frontier_model);
         $this->assertEquals('gemini-1.5-flash', $provider->worker_model);
+        $this->assertEquals('Custom Frontier Directive Test', $provider->frontier_system_prompt);
+        $this->assertEquals('Custom Worker Directive Test', $provider->worker_system_prompt);
+    }
+
+    /**
+     * White-box WB17B: AiProvider prompt accessors return defaults when columns are null.
+     */
+    public function test_white_box_ai_provider_prompt_accessors_default_fallback(): void
+    {
+        $provider = AiProvider::create([
+            'name' => 'Provider Prompt Fallback '.uniqid(),
+            'provider' => 'gemini',
+            'models' => ['gemini-2.0-flash'],
+            'default_model' => 'gemini-2.0-flash',
+        ]);
+
+        $this->assertNull($provider->frontier_system_prompt);
+        $this->assertNull($provider->worker_system_prompt);
+        $this->assertStringContainsString('Spesialis Penalaran Akademik', $provider->active_frontier_system_prompt);
+        $this->assertStringContainsString('Redaktur Leksikal Deterministik', $provider->active_worker_system_prompt);
     }
 
     /**
