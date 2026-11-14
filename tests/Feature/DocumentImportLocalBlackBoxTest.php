@@ -156,7 +156,7 @@ class DocumentImportLocalBlackBoxTest extends TestCase
     }
 
     /**
-     * Black-Box Scenario 5: UI elements render correctly on Panel and Editor.
+     * Black-Box Scenario 5: UI elements render correctly on Panel and Editor (Xishie Studio).
      */
     public function test_black_box_ui_elements_render_import_features(): void
     {
@@ -167,7 +167,7 @@ class DocumentImportLocalBlackBoxTest extends TestCase
         $responsePanel->assertSee('tab-mode-import', false);
         $responsePanel->assertSee('create-doc-file-input', false);
 
-        // Editor with newly created document renders new manuscript import banner
+        // Editor with newly created document renders new manuscript import banner and Xishie Studio import modal
         $newDoc = Document::create([
             'uuid' => (string) Str::uuid(),
             'title' => 'Draf Baru Eksperimen',
@@ -179,6 +179,56 @@ class DocumentImportLocalBlackBoxTest extends TestCase
         $responseEditor->assertStatus(200);
         $responseEditor->assertSee('new-manuscript-import-banner', false);
         $responseEditor->assertSee('Naskah Baru Berhasil Dibuat', false);
-        $responseEditor->assertSee('banner-import-local-input', false);
+        $responseEditor->assertSee('modal-import-manuscript', false);
+        $responseEditor->assertSee('modal-new-manuscript', false);
+        $responseEditor->assertSee('editor-import-modal-file-input', false);
+        $responseEditor->assertSee('open-import-modal', false);
+    }
+
+    /**
+     * Black-Box Scenario 6: Full Xishie Studio lifecycle - Create new manuscript then import local file into it.
+     */
+    public function test_black_box_xishie_studio_create_then_import_lifecycle(): void
+    {
+        // 1. User creates a new manuscript in Xishie Studio
+        $createResponse = $this->postJson('/api/documents/server/create', [
+            'title' => 'Naskah Proyek Robotika 2026',
+            'content_html' => '<p>Draf kosong awal.</p>',
+        ]);
+
+        $createResponse->assertStatus(201);
+        $docUuid = $createResponse->json('document.uuid');
+        $this->assertNotEmpty($docUuid);
+
+        $initialDoc = Document::where('uuid', $docUuid)->first();
+        $this->assertNotNull($initialDoc);
+        $this->assertEquals(2, $initialDoc->current_version);
+
+        // 2. User imports local file into the newly created manuscript
+        $mdText = "# Laporan Navigasi Robotika Otonom\n\nPenelitian ini menguji algoritma SLAM lidar 2D pada lingkungan industri tertutup.";
+        $file = UploadedFile::fake()->createWithContent('laporan_slam_robotika.md', $mdText);
+
+        $importResponse = $this->postJson("/api/documents/server/{$docUuid}/import-local", [
+            'file' => $file,
+        ]);
+
+        $importResponse->assertStatus(200);
+        $importResponse->assertJsonPath('success', true);
+        $importResponse->assertJsonPath('version.version_number', 3);
+
+        // 3. Verify all information is automatically stored in program database
+        $savedDoc = $initialDoc->fresh();
+        $this->assertEquals(3, $savedDoc->current_version);
+        $this->assertStringContainsString('Navigasi Robotika Otonom', $savedDoc->title);
+        $this->assertStringContainsString('SLAM lidar 2D', $savedDoc->content_html);
+
+        $v3 = DocumentVersion::where('document_id', $savedDoc->id)->where('version_number', 3)->first();
+        $this->assertNotNull($v3);
+        $this->assertStringContainsString('laporan_slam_robotika.md', $v3->change_summary);
+
+        $audit = AuditEvent::where('document_id', $savedDoc->id)->where('event_type', 'document_imported')->latest()->first();
+        $this->assertNotNull($audit);
+        $this->assertEquals('local_import', $audit->details['source']);
+        $this->assertEquals('laporan_slam_robotika.md', $audit->details['original_name']);
     }
 }

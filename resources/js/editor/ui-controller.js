@@ -727,14 +727,39 @@ export class UiController {
     }
 
     bindNewDocument() {
+        const newDocModal = document.getElementById('modal-new-manuscript');
+        const importModal = document.getElementById('modal-import-manuscript');
+        const newTitleInput = document.getElementById('new-manuscript-title-input');
+        const btnChoiceImport = document.getElementById('btn-choice-import-manuscript');
+        const btnChoiceBlank = document.getElementById('btn-choice-blank-manuscript');
+
         document.querySelectorAll('[data-action="new-document"]').forEach(b => {
             b.addEventListener('click', () => {
-                if (confirm('Buat dokumen baru yang kosong? Pastikan dokumen yang sedang aktif sudah tersimpan.')) {
-                    this.engine.newBlankDocument();
-                    this.showToast('Lembar dokumen baru siap digunakan!');
+                if (newDocModal) {
+                    if (newTitleInput) {
+                        newTitleInput.value = 'Naskah Penelitian Baru';
+                    }
+                    this.openModal(newDocModal);
+                } else if (confirm('Buat dokumen baru yang kosong? Pastikan dokumen yang sedang aktif sudah tersimpan.')) {
+                    this.createBlankServerDocument('Dokumen Baru Tanpa Judul');
                 }
             });
         });
+
+        if (btnChoiceImport && newDocModal && importModal) {
+            btnChoiceImport.addEventListener('click', () => {
+                this.closeModal(newDocModal);
+                this.openModal(importModal);
+            });
+        }
+
+        if (btnChoiceBlank && newDocModal) {
+            btnChoiceBlank.addEventListener('click', async () => {
+                const title = newTitleInput?.value || 'Dokumen Baru Tanpa Judul';
+                this.closeModal(newDocModal);
+                await this.createBlankServerDocument(title);
+            });
+        }
     }
 
     bindReadAloud() {
@@ -1770,6 +1795,66 @@ export class UiController {
             });
         }
 
+        // Dedicated Import Manuscript Modal in Xishie Studio
+        const importManuscriptModal = document.getElementById('modal-import-manuscript');
+        const importFileInput = document.getElementById('editor-import-modal-file-input');
+        const importFileBadge = document.getElementById('editor-import-file-badge');
+        const importFileName = document.getElementById('editor-import-file-name');
+        const importFileSize = document.getElementById('editor-import-file-size');
+        const importClearBtn = document.getElementById('btn-editor-clear-file');
+        const importTitleOverride = document.getElementById('editor-import-title-override');
+        const importForm = document.getElementById('form-editor-import-manuscript');
+
+        document.querySelectorAll('[data-action="open-import-modal"]').forEach(b => {
+            b.addEventListener('click', () => {
+                this.openModal(importManuscriptModal);
+            });
+        });
+
+        if (importFileInput) {
+            importFileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                    const file = e.target.files[0];
+                    if (importFileBadge && importFileName && importFileSize) {
+                        importFileName.textContent = file.name;
+                        const sizeKb = (file.size / 1024).toFixed(1);
+                        importFileSize.textContent = sizeKb > 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
+                        importFileBadge.classList.remove('hidden');
+                    }
+                    if (importTitleOverride && !importTitleOverride.value) {
+                        const baseTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
+                        importTitleOverride.value = baseTitle;
+                    }
+                }
+            });
+        }
+
+        if (importClearBtn && importFileInput && importFileBadge) {
+            importClearBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                importFileInput.value = '';
+                importFileBadge.classList.add('hidden');
+            });
+        }
+
+        if (importForm) {
+            importForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (!importFileInput || !importFileInput.files || importFileInput.files.length === 0) {
+                    this.showToast('Silakan pilih berkas naskah dari komputer terlebih dahulu.', 'warning');
+                    return;
+                }
+                const file = importFileInput.files[0];
+                const customTitle = importTitleOverride ? importTitleOverride.value : null;
+                this.closeModal(importManuscriptModal);
+                try {
+                    await this.importLocalFileToSystem(file, customTitle);
+                } catch (err) {
+                    this.showToast('Gagal memproses impor berkas: ' + err.message, 'error');
+                }
+            });
+        }
+
         // Quick sample template loaders in open modal
         document.querySelectorAll('[data-load-sample]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -2052,10 +2137,16 @@ export class UiController {
         }
     }
 
-    async importLocalFileToSystem(file) {
+    async importLocalFileToSystem(file, customTitle = null) {
         if (!file) return null;
 
         this.showToast(`Mengimpor "${file.name}" dari komputer lokal ke sistem...`);
+
+        // Close import modal if open
+        const importModal = document.getElementById('modal-import-manuscript');
+        if (importModal) {
+            this.closeModal(importModal);
+        }
 
         // Check active document UUID
         let currentUuid = null;
@@ -2065,6 +2156,9 @@ export class UiController {
 
         const formData = new FormData();
         formData.append('file', file);
+        if (customTitle && String(customTitle).trim()) {
+            formData.append('title', String(customTitle).trim());
+        }
 
         const csrfToken = (typeof document !== 'undefined')
             ? document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
@@ -2113,9 +2207,9 @@ export class UiController {
                             }
                         }
 
-                        // Remove initial banner if present
+                        // Hide initial banner if present
                         const banner = document.getElementById('new-manuscript-import-banner');
-                        if (banner) banner.remove();
+                        if (banner) banner.classList.add('hidden');
 
                         this.showToast(data.message || `Naskah "${data.title}" berhasil diimpor dan disimpan ke sistem!`, 'success');
                         return data;
@@ -2130,13 +2224,77 @@ export class UiController {
         try {
             const res = await this.engine.loadLocalFile(file);
             const banner = document.getElementById('new-manuscript-import-banner');
-            if (banner) banner.remove();
+            if (banner) banner.classList.add('hidden');
             this.showToast(res.message);
             return res;
         } catch (err) {
             this.showToast('Gagal memuat dokumen: ' + err.message, 'error');
             throw err;
         }
+    }
+
+    async createBlankServerDocument(title = 'Dokumen Baru Tanpa Judul') {
+        const cleanTitle = (title || 'Dokumen Baru Tanpa Judul').trim();
+        this.showToast(`Membuat naskah baru "${cleanTitle}" di sistem...`);
+
+        const csrfToken = (typeof document !== 'undefined')
+            ? document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+            : null;
+
+        const headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+        };
+
+        try {
+            if (typeof fetch === 'function') {
+                const resp = await fetch('/api/documents/server/create', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        title: cleanTitle,
+                        content_html: `<p>Mulai menulis draf naskah ${cleanTitle} di sini...</p>`,
+                    }),
+                });
+
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data.success && data.document) {
+                        this.engine.setTitle(data.document.title);
+                        this.engine.setContent(data.document.content_html || '<p><br></p>');
+                        this.engine.setFormatBadge('docx');
+                        if (typeof window !== 'undefined') {
+                            window.currentDocUuid = data.document.uuid;
+                            if (window.history && window.location) {
+                                try {
+                                    const url = new URL(window.location.href);
+                                    url.searchParams.set('doc', data.document.uuid);
+                                    window.history.pushState({}, '', url.toString());
+                                } catch (e) {}
+                            }
+                        }
+
+                        // Show the new manuscript import banner
+                        const banner = document.getElementById('new-manuscript-import-banner');
+                        if (banner) banner.classList.remove('hidden');
+
+                        this.showToast(`Naskah baru "${data.document.title}" berhasil dibuat di sistem!`, 'success');
+                        return data.document;
+                    }
+                }
+            }
+        } catch (err) {
+            console.warn('Gagal membuat naskah via API, beralih ke engine:', err);
+        }
+
+        // Fallback
+        this.engine.newBlankDocument();
+        this.engine.setTitle(cleanTitle);
+        const banner = document.getElementById('new-manuscript-import-banner');
+        if (banner) banner.classList.remove('hidden');
+        this.showToast(`Lembar naskah baru "${cleanTitle}" siap digunakan!`);
     }
 
     async openProgramDocument(uuid, title = 'Dokumen') {

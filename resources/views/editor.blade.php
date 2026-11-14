@@ -837,6 +837,16 @@
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <!-- Extra Large Desktop Quick Actions (2xl: >= 1536px only) -->
             <div class="hidden 2xl:flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <!-- Impor Naskah ke Sistem -->
+                <button
+                    data-action="open-import-modal"
+                    class="px-2.5 sm:px-3 py-1 sm:py-1.5 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-700 text-white shadow-xs hover:shadow transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                    title="Impor Dokumen / Naskah dari Komputer Lokal ke Sistem Program"
+                >
+                    <i class="fa-solid fa-file-arrow-up text-xs"></i>
+                    <span>Impor Naskah Lokal</span>
+                </button>
+
                 <!-- Open Local File -->
                 <button
                     data-action="open-file-modal"
@@ -970,6 +980,21 @@
                 <div class="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
                     Aksi Dokumen
                 </div>
+                <!-- Impor Naskah ke Sistem -->
+                <button
+                    type="button"
+                    data-action="open-import-modal"
+                    class="top-dropdown-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left font-medium text-gray-700 dark:text-gray-200 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/50 dark:hover:text-blue-400 transition cursor-pointer"
+                >
+                    <div class="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-file-arrow-up text-xs"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-semibold">Impor Naskah Lokal ke Sistem</div>
+                        <div class="text-[10px] text-gray-400 truncate">Unggah berkas komputer & simpan otomatis ke program</div>
+                    </div>
+                </button>
+
                 <!-- Buka Dokumen Lokal -->
                 <button
                     type="button"
@@ -1137,6 +1162,10 @@
                 <button data-action="new-document" class="px-2.5 py-1.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 rounded font-medium flex items-center gap-1 transition cursor-pointer" title="Buat Lembar Dokumen Kosong Baru">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                     <span>Dokumen Baru</span>
+                </button>
+                <button data-action="open-import-modal" class="px-2.5 py-1.5 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 rounded font-bold flex items-center gap-1 transition cursor-pointer" title="Impor Dokumen / Naskah dari Komputer Lokal ke Sistem Program">
+                    <i class="fa-solid fa-file-arrow-up text-blue-600 dark:text-blue-400"></i>
+                    <span>Impor Naskah Lokal</span>
                 </button>
             </div>
 
@@ -2235,8 +2264,7 @@
             </div>
 
             <!-- New Manuscript Setup & Local Import Banner -->
-            @if(request('new') || request('imported') || (isset($activeDoc) && $activeDoc->created_at && $activeDoc->created_at->diffInMinutes() < 120))
-            <div id="new-manuscript-import-banner" class="w-full max-w-[210mm] mb-4 bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 dark:from-slate-800/90 dark:via-indigo-950/40 dark:to-slate-800/90 border border-blue-200 dark:border-blue-800 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs no-print transition">
+            <div id="new-manuscript-import-banner" class="{{ (request('new') || request('imported') || (isset($activeDoc) && $activeDoc->created_at && $activeDoc->created_at->diffInMinutes() < 120)) ? '' : 'hidden' }} w-full max-w-[210mm] mb-4 bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 dark:from-slate-800/90 dark:via-indigo-950/40 dark:to-slate-800/90 border border-blue-200 dark:border-blue-800 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs no-print transition">
                 <div class="flex items-start gap-3">
                     <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
                         <i class="fa-solid fa-file-circle-plus text-sm"></i>
@@ -2252,17 +2280,18 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    <label for="banner-import-local-input" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow-xs cursor-pointer flex items-center gap-1.5 transition">
+                    <button type="button" data-action="open-import-modal" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow-xs cursor-pointer flex items-center gap-1.5 transition">
                         <i class="fa-solid fa-file-arrow-up"></i>
-                        <span>Impor Berkas Lokal</span>
+                        <span>Impor Naskah Lokal</span>
+                    </button>
+                    <label for="banner-import-local-input" class="hidden">
+                        <input type="file" id="banner-import-local-input" class="hidden" accept=".docx,.doc,.md,.markdown,.html,.htm,.txt,.json" />
                     </label>
-                    <input type="file" id="banner-import-local-input" class="hidden" accept=".docx,.doc,.md,.markdown,.html,.htm,.txt,.json" />
-                    <button type="button" onclick="document.getElementById('new-manuscript-import-banner')?.remove()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer" title="Tutup">
+                    <button type="button" onclick="document.getElementById('new-manuscript-import-banner')?.classList.add('hidden')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer" title="Tutup">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
             </div>
-            @endif
 
             <!-- Local File Auto-Adaptation Banner -->
             <div id="document-adaptation-banner" class="hidden w-full max-w-[210mm] mb-4 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/60 dark:to-purple-950/60 border border-indigo-200 dark:border-indigo-800 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs no-print transition">
@@ -2762,6 +2791,164 @@
                 <button data-close-modal class="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 transition cursor-pointer">
                     Tutup
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL: IMPOR NASKAH DARI KOMPUTER LOKAL KE SISTEM PROGRAM (XISHIE STUDIO) -->
+    <!-- ========================================================================= -->
+    <div id="modal-import-manuscript" class="editor-modal hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-50 items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-lg w-full border border-blue-200 dark:border-blue-900/60 overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95">
+            <!-- Modal Header -->
+            <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-900 dark:to-indigo-950/50 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                        <i class="fa-solid fa-file-arrow-up text-base"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-sm text-gray-900 dark:text-white">Impor Naskah dari Komputer Lokal</h3>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Seluruh informasi naskah otomatis tersimpan ke dalam database program</p>
+                    </div>
+                </div>
+                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <form id="form-editor-import-manuscript" class="p-5 space-y-4 text-xs overflow-y-auto">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
+                        Pilih Berkas Naskah dari Komputer:
+                    </label>
+                    <label for="editor-import-modal-file-input" class="border-2 border-dashed border-blue-200 dark:border-blue-800 hover:border-blue-500 dark:hover:border-blue-400 rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer bg-blue-50/40 dark:bg-blue-950/20 transition group">
+                        <svg class="w-10 h-10 text-blue-500 group-hover:scale-110 transition duration-200 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                        <span class="text-xs font-bold text-gray-800 dark:text-gray-200 mb-1">Klik atau seret berkas naskah pengguna ke sini</span>
+                        <span class="text-[11px] text-gray-500 dark:text-gray-400">Mendukung .docx, .doc, .md, .markdown, .html, .htm, .txt, .json</span>
+                        <input type="file" id="editor-import-modal-file-input" class="hidden" accept=".docx,.doc,.md,.markdown,.html,.htm,.txt,.json" />
+                    </label>
+
+                    <!-- File selected preview badge -->
+                    <div id="editor-import-file-badge" class="hidden mt-2 p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/80 flex items-center justify-between">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-6 h-6 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs shrink-0">
+                                <i class="fa-solid fa-file-lines text-xs"></i>
+                            </span>
+                            <span id="editor-import-file-name" class="text-xs font-bold text-gray-800 dark:text-gray-200 truncate"></span>
+                            <span id="editor-import-file-size" class="text-[10px] text-gray-500 shrink-0"></span>
+                        </div>
+                        <button type="button" id="btn-editor-clear-file" class="text-gray-400 hover:text-red-500 text-xs px-1.5 cursor-pointer">&times;</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="editor-import-title-override" class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
+                        Judul Naskah (Otomatis dari berkas jika kosong):
+                    </label>
+                    <input
+                        type="text"
+                        id="editor-import-title-override"
+                        placeholder="Biarkan kosong untuk menggunakan judul dari berkas"
+                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-xs text-gray-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                    />
+                </div>
+
+                <!-- Info Box Integrasi Program -->
+                <div class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/60 text-[11px] text-blue-800 dark:text-blue-300 space-y-1">
+                    <div class="font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-check text-blue-600 dark:text-blue-400"></i>
+                        <span>Otomatis Masuk ke Database Program:</span>
+                    </div>
+                    <p class="leading-relaxed text-blue-700 dark:text-blue-300/90">
+                        Setelah berkas berhasil diimpor, keseluruhan isi naskah, format bab, tabel, model dokumen, serta riwayat versi pertama otomatis tersimpan ke dalam database program Sahabat Penelitian.
+                    </p>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2.5">
+                    <button type="button" data-close-modal class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 text-gray-700 dark:text-gray-300 cursor-pointer">
+                        Batal
+                    </button>
+                    <button
+                        type="submit"
+                        id="btn-submit-editor-import"
+                        class="px-4 py-2 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
+                        <span>Impor &amp; Simpan ke Program</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL: BUAT NASKAH BARU DI XISHIE STUDIO                                  -->
+    <!-- ========================================================================= -->
+    <div id="modal-new-manuscript" class="editor-modal hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-50 items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-md w-full border border-blue-200 dark:border-blue-900/60 overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95">
+            <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-900 dark:to-indigo-950/50 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                        <i class="fa-solid fa-file-circle-plus text-base"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-sm text-gray-900 dark:text-white">Buat Naskah Baru</h3>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Pilih cara memulai naskah di Xishie Studio</p>
+                    </div>
+                </div>
+                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 text-xs">
+                <div>
+                    <label for="new-manuscript-title-input" class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
+                        Judul Naskah Riset Baru:
+                    </label>
+                    <input
+                        type="text"
+                        id="new-manuscript-title-input"
+                        placeholder="Contoh: Analisis Kinerja Komputasi Awan 2026"
+                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-xs text-gray-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                    />
+                </div>
+
+                <div class="space-y-2.5 pt-1">
+                    <button
+                        type="button"
+                        id="btn-choice-import-manuscript"
+                        class="w-full p-3.5 rounded-xl border-2 border-blue-200 dark:border-blue-800 hover:border-blue-600 dark:hover:border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 hover:bg-blue-100/50 text-left transition flex items-center gap-3 group cursor-pointer"
+                    >
+                        <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                            <i class="fa-solid fa-file-arrow-up text-sm"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-bold text-xs text-blue-950 dark:text-blue-200">Impor Naskah dari Komputer Lokal</div>
+                            <div class="text-[11px] text-blue-700 dark:text-blue-300/80">Muat berkas .docx, .doc, .md, .html, .txt, .json langsung ke program</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-xs text-blue-500"></i>
+                    </button>
+
+                    <button
+                        type="button"
+                        id="btn-choice-blank-manuscript"
+                        class="w-full p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-gray-400 dark:hover:border-gray-500 bg-white dark:bg-gray-800 text-left transition flex items-center gap-3 group cursor-pointer"
+                    >
+                        <div class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                            <i class="fa-solid fa-file-lines text-sm"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-bold text-xs text-gray-900 dark:text-gray-100">Mulai dari Lembar Kosong</div>
+                            <div class="text-[11px] text-gray-500 dark:text-gray-400">Buat draf naskah kosong baru di dalam sistem</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-xs text-gray-400"></i>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
