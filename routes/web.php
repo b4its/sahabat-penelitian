@@ -42,6 +42,8 @@ Route::prefix('panel')->name('panel.')->group(function () {
     Route::get('/ai-studio/providers/list', [AiStudioController::class, 'getProvidersJson'])->name('ai-studio.providers.list');
     Route::get('/ai-studio/providers/all-uuids', [AiStudioController::class, 'allProviderUuids'])->name('ai-studio.providers.all-uuids');
     Route::get('/ai-studio/providers/{uuid}/models', [AiStudioController::class, 'getProviderModels'])->name('ai-studio.providers.models');
+    Route::post('/ai-studio/providers/fetch-models', [AiStudioController::class, 'fetchModelsEndpoint'])->name('ai-studio.providers.fetch-models');
+    Route::post('/ai-studio/providers/{uuid}/refresh-models', [AiStudioController::class, 'refreshProviderModels'])->name('ai-studio.providers.refresh-models');
     Route::post('/ai-studio/providers', [AiStudioController::class, 'storeProvider'])->name('ai-studio.providers.store');
     Route::post('/ai-studio/providers/bulk-destroy', [AiStudioController::class, 'bulkDestroyProviders'])->name('ai-studio.providers.bulk-destroy');
     Route::post('/ai-studio/providers/{uuid}/update', [AiStudioController::class, 'updateProvider'])->name('ai-studio.providers.update');

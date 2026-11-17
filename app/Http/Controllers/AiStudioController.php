@@ -135,23 +135,42 @@ class AiStudioController extends Controller
         ]);
 
         $modelsList = ! empty($validated['models']) ? $this->parseModelsInput($validated['models']) : [];
+        $baseUrl = ! empty($validated['base_url']) ? trim($validated['base_url']) : null;
+        $driver = trim($validated['provider']);
+        $apiKey = ! empty($validated['api_key']) ? trim($validated['api_key']) : null;
+
+        // Auto-fetch models if omitted or empty and base_url is present
+        if (empty($modelsList) && ! empty($baseUrl)) {
+            $fetchResult = $this->aiStudioService->fetchModels($driver, $baseUrl, $apiKey);
+            if ($fetchResult['success'] && ! empty($fetchResult['models'])) {
+                $modelsList = $fetchResult['models'];
+                if (! empty($fetchResult['effective_base_url'])) {
+                    $baseUrl = $fetchResult['effective_base_url'];
+                }
+            }
+        }
 
         $defaultModel = $validated['default_model'] ?? ($modelsList[0] ?? null);
         if ($defaultModel && ! in_array($defaultModel, $modelsList, true)) {
             $defaultModel = $modelsList[0] ?? null;
         }
 
+        $frontierModel = $defaultModel;
+        $workerModel = count($modelsList) > 1 ? $modelsList[1] : $defaultModel;
+
         $provider = AiProvider::create([
             'uuid' => (string) Str::uuid(),
             'name' => trim($validated['name']),
-            'provider' => trim($validated['provider']),
-            'base_url' => ! empty($validated['base_url']) ? trim($validated['base_url']) : null,
-            'api_key' => ! empty($validated['api_key']) ? trim($validated['api_key']) : null,
+            'provider' => $driver,
+            'base_url' => $baseUrl,
+            'api_key' => $apiKey,
             'models' => $modelsList,
             'default_model' => $defaultModel,
+            'frontier_model' => $frontierModel,
+            'worker_model' => $workerModel,
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'is_active' => $request->boolean('is_active', true),
-            'status' => 'ready',
+            'status' => ! empty($modelsList) ? 'connected' : 'ready',
         ]);
 
         if ($request->wantsJson()) {
@@ -185,6 +204,19 @@ class AiStudioController extends Controller
         ]);
 
         $modelsList = isset($validated['models']) ? $this->parseModelsInput($validated['models']) : ($provider->models ?? []);
+        $baseUrl = ! empty($validated['base_url']) ? trim($validated['base_url']) : null;
+        $driver = trim($validated['provider']);
+        $apiKey = $request->filled('api_key') ? trim($request->input('api_key')) : (string) $provider->api_key;
+
+        if (empty($modelsList) && ! empty($baseUrl)) {
+            $fetchResult = $this->aiStudioService->fetchModels($driver, $baseUrl, $apiKey);
+            if ($fetchResult['success'] && ! empty($fetchResult['models'])) {
+                $modelsList = $fetchResult['models'];
+                if (! empty($fetchResult['effective_base_url'])) {
+                    $baseUrl = $fetchResult['effective_base_url'];
+                }
+            }
+        }
 
         $defaultModel = $validated['default_model'] ?? ($modelsList[0] ?? null);
         if ($defaultModel && ! in_array($defaultModel, $modelsList, true)) {
@@ -193,8 +225,8 @@ class AiStudioController extends Controller
 
         $updateData = [
             'name' => trim($validated['name']),
-            'provider' => trim($validated['provider']),
-            'base_url' => ! empty($validated['base_url']) ? trim($validated['base_url']) : null,
+            'provider' => $driver,
+            'base_url' => $baseUrl,
             'models' => $modelsList,
             'default_model' => $defaultModel,
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
@@ -709,11 +741,94 @@ class AiStudioController extends Controller
     }
 
     /**
+     * Endpoint to dynamically fetch models from a given provider endpoint.
+     */
+    public function fetchModelsEndpoint(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'provider' => ['required', 'string', 'max:50'],
+            'base_url' => ['nullable', 'string', 'max:500'],
+            'api_key' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $result = $this->aiStudioService->fetchModels(
+            $validated['provider'],
+            $validated['base_url'] ?? null,
+            $validated['api_key'] ?? null
+        );
+
+        return response()->json($result);
+    }
+
+    /**
+     * Refresh models of an existing provider from its server endpoint.
+     */
+    public function refreshProviderModels(string $uuid): JsonResponse
+    {
+        $provider = AiProvider::where('uuid', $uuid)->firstOrFail();
+
+        $result = $this->aiStudioService->fetchModels(
+            $provider->provider,
+            $provider->base_url,
+            $provider->api_key
+        );
+
+        if ($result['success'] && ! empty($result['models'])) {
+            $updateData = [
+                'models' => $result['models'],
+                'status' => 'connected',
+                'last_tested_at' => now(),
+            ];
+
+            if (! empty($result['effective_base_url'])) {
+                $updateData['base_url'] = $result['effective_base_url'];
+            }
+
+            if (empty($provider->default_model) || ! in_array($provider->default_model, $result['models'], true)) {
+                $updateData['default_model'] = $result['default_model'] ?? ($result['models'][0] ?? null);
+            }
+
+            if (empty($provider->frontier_model) || ! in_array($provider->frontier_model, $result['models'], true)) {
+                $updateData['frontier_model'] = $result['default_model'] ?? ($result['models'][0] ?? null);
+            }
+
+            if (empty($provider->worker_model) || ! in_array($provider->worker_model, $result['models'], true)) {
+                $updateData['worker_model'] = $result['models'][1] ?? ($result['models'][0] ?? null);
+            }
+
+            $provider->update($updateData);
+        }
+
+        return response()->json([
+            'success' => $result['success'],
+            'message' => $result['message'],
+            'models' => $provider->models ?? [],
+            'default_model' => $provider->default_model,
+            'base_url' => $provider->base_url,
+        ]);
+    }
+
+    /**
      * Get details and models of a specific AI provider for personalization.
      */
     public function getProviderModels(string $uuid): JsonResponse
     {
         $provider = AiProvider::where('uuid', $uuid)->firstOrFail();
+
+        if (empty($provider->models) && ! empty($provider->base_url)) {
+            $fetchResult = $this->aiStudioService->fetchModels(
+                $provider->provider,
+                $provider->base_url,
+                $provider->api_key
+            );
+            if ($fetchResult['success'] && ! empty($fetchResult['models'])) {
+                $provider->update([
+                    'models' => $fetchResult['models'],
+                    'default_model' => $provider->default_model ?: ($fetchResult['default_model'] ?? $fetchResult['models'][0]),
+                    'base_url' => $fetchResult['effective_base_url'] ?: $provider->base_url,
+                ]);
+            }
+        }
 
         return response()->json([
             'success' => true,
