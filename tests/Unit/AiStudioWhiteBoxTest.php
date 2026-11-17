@@ -817,4 +817,111 @@ class AiStudioWhiteBoxTest extends TestCase
         $this->assertNotEmpty($result['content']);
         $this->assertGreaterThan(20, strlen($result['content']));
     }
+
+    /**
+     * White-box WB28: generateAcademicResponse provides contextual responses for publication, hypothesis, and greetings.
+     */
+    public function test_white_box_generate_academic_response_contextual_topics(): void
+    {
+        $provider = new AiProvider([
+            'name' => 'Academic Helper AI',
+            'provider' => 'openai',
+            'api_key' => 'sk-test-demo',
+        ]);
+
+        // 1. Publication assistance query
+        $resPub = $this->aiStudioService->chat(
+            $provider,
+            'gpt-4o',
+            [['role' => 'user', 'content' => 'bagaimana cara kamu membantu saya dalam pembuatan publikasi ilmiah']]
+        );
+        $this->assertTrue($resPub['success']);
+        $this->assertStringContainsString('publikasi ilmiah', strtolower($resPub['content']));
+        $this->assertStringContainsString('imrad', strtolower($resPub['content']));
+
+        // 2. Hypothesis query
+        $resHyp = $this->aiStudioService->chat(
+            $provider,
+            'gpt-4o',
+            [['role' => 'user', 'content' => 'tolong buatkan hipotesis penelitian']]
+        );
+        $this->assertTrue($resHyp['success']);
+        $this->assertStringContainsString('hipotesis', strtolower($resHyp['content']));
+
+        // 3. Greeting query
+        $resGreet = $this->aiStudioService->chat(
+            $provider,
+            'gpt-4o',
+            [['role' => 'user', 'content' => 'halo']]
+        );
+        $this->assertTrue($resGreet['success']);
+        $this->assertStringContainsString('halo', strtolower($resGreet['content']));
+    }
+
+    /**
+     * White-box WB29: executeLiveChat returns transparent warning notice on upstream HTTP 503 error.
+     */
+    public function test_white_box_execute_live_chat_returns_warning_on_503_upstream(): void
+    {
+        Http::fake([
+            'http://upstream-error.local/v1/chat/completions' => Http::response([
+                'error' => [
+                    'message' => 'HolverAI Upstream: All configured upstream providers failed for this model.',
+                ],
+            ], 503),
+        ]);
+
+        $provider = new AiProvider([
+            'name' => 'Upstream Test Provider',
+            'provider' => 'openai',
+            'base_url' => 'http://upstream-error.local/v1',
+            'api_key' => 'live-upstream-key',
+        ]);
+
+        $result = $this->aiStudioService->executeLiveChat(
+            $provider,
+            'test-model-503',
+            [['role' => 'user', 'content' => 'halo']],
+            null
+        );
+
+        $this->assertNotNull($result);
+        $this->assertStringContainsString('HTTP 503', $result['content']);
+        $this->assertStringContainsString('Pemberitahuan Upstream Server', $result['content']);
+    }
+
+    /**
+     * White-box WB30: AiChatSession messages relation preserves ascending ID chronological ordering.
+     */
+    public function test_white_box_ai_chat_session_messages_preserves_chronological_order(): void
+    {
+        $session = AiChatSession::create([
+            'title' => 'Order Test Session '.uniqid(),
+            'model' => 'gpt-4o',
+        ]);
+
+        $msg1 = AiChatMessage::create([
+            'session_id' => $session->id,
+            'role' => 'user',
+            'content' => 'Pertanyaan awal nomor 1',
+        ]);
+
+        $msg2 = AiChatMessage::create([
+            'session_id' => $session->id,
+            'role' => 'assistant',
+            'content' => 'Jawaban asisten nomor 1',
+        ]);
+
+        $msg3 = AiChatMessage::create([
+            'session_id' => $session->id,
+            'role' => 'user',
+            'content' => 'Pertanyaan lanjutan nomor 2',
+        ]);
+
+        $messages = $session->messages()->get();
+        $this->assertCount(3, $messages);
+        $this->assertEquals($msg1->id, $messages[0]->id);
+        $this->assertEquals($msg2->id, $messages[1]->id);
+        $this->assertEquals($msg3->id, $messages[2]->id);
+    }
 }

@@ -44,6 +44,6 @@ class AiChatSession extends Model
      */
     public function messages(): HasMany
     {
-        return $this->hasMany(AiChatMessage::class, 'session_id')->oldest();
+        return $this->hasMany(AiChatMessage::class, 'session_id')->orderBy('id', 'asc');
     }
 }

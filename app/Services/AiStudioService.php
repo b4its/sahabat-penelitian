@@ -613,6 +613,23 @@ class AiStudioService
                     return ['content' => $content, 'tokens' => $tokens];
                 }
             }
+
+            if ($response->status() >= 400) {
+                $errBody = $response->json();
+                $rawMsg = $errBody['error']['message'] ?? $errBody['message'] ?? Str::limit($response->body(), 160);
+                if (is_array($rawMsg)) {
+                    $rawMsg = json_encode($rawMsg);
+                }
+                $errMsg = (string) $rawMsg;
+                if (preg_match('/"message":\s*"([^"]+)"/', $errMsg, $m)) {
+                    $errMsg = $m[1];
+                }
+
+                return [
+                    'content' => "> [!WARNING]\n> **Pemberitahuan Upstream Server ({$model}):**\n> Upstream provider mengembalikan status **HTTP {$response->status()}**: *{$errMsg}*.\n\nSilakan pilih model lain yang aktif (misalnya **hk/agnes-2.5-flash**) atau coba kembali beberapa saat lagi.",
+                    'tokens' => 30,
+                ];
+            }
         }
 
         // Ollama Local format
@@ -673,6 +690,23 @@ class AiStudioService
                     return ['content' => $content, 'tokens' => $tokens];
                 }
             }
+
+            if ($response->status() >= 400) {
+                $errBody = $response->json();
+                $rawMsg = $errBody['error']['message'] ?? $errBody['message'] ?? Str::limit($response->body(), 160);
+                if (is_array($rawMsg)) {
+                    $rawMsg = json_encode($rawMsg);
+                }
+                $errMsg = (string) $rawMsg;
+                if (preg_match('/"message":\s*"([^"]+)"/', $errMsg, $m)) {
+                    $errMsg = $m[1];
+                }
+
+                return [
+                    'content' => "> [!WARNING]\n> **Pemberitahuan Upstream Server ({$model}):**\n> Upstream provider mengembalikan status **HTTP {$response->status()}**: *{$errMsg}*.\n\nSilakan pilih model lain yang aktif (misalnya **hk/agnes-2.5-flash**) atau coba kembali beberapa saat lagi.",
+                    'tokens' => 30,
+                ];
+            }
         }
 
         // Anthropic Claude format
@@ -713,6 +747,23 @@ class AiStudioService
                     return ['content' => $content, 'tokens' => $tokens];
                 }
             }
+
+            if ($response->status() >= 400) {
+                $errBody = $response->json();
+                $rawMsg = $errBody['error']['message'] ?? $errBody['message'] ?? Str::limit($response->body(), 160);
+                if (is_array($rawMsg)) {
+                    $rawMsg = json_encode($rawMsg);
+                }
+                $errMsg = (string) $rawMsg;
+                if (preg_match('/"message":\s*"([^"]+)"/', $errMsg, $m)) {
+                    $errMsg = $m[1];
+                }
+
+                return [
+                    'content' => "> [!WARNING]\n> **Pemberitahuan Upstream Server ({$model}):**\n> Upstream provider mengembalikan status **HTTP {$response->status()}**: *{$errMsg}*.\n\nSilakan pilih model lain yang aktif (misalnya **hk/agnes-2.5-flash**) atau coba kembali beberapa saat lagi.",
+                    'tokens' => 30,
+                ];
+            }
         }
 
         return null;
@@ -741,7 +792,34 @@ class AiStudioService
         $lowerPrompt = mb_strtolower($cleanPrompt);
 
         // Academic contextual responses
-        if (str_contains($lowerPrompt, 'metode') || str_contains($lowerPrompt, 'metodologi')) {
+        if (str_contains($lowerPrompt, 'publikasi') || str_contains($lowerPrompt, 'karya ilmiah') || (str_contains($lowerPrompt, 'cara') && str_contains($lowerPrompt, 'bantu'))) {
+            $reply = "Sebagai asisten kecerdasan buatan dari model **{$model}** ({$provider->name}), saya dapat mendampingi Anda di setiap tahapan pembuatan publikasi ilmiah:\n\n"
+                ."1. **Formulasi Novelty & Research Gap**: Mengidentifikasi kebaruan riset dari telaah literatur mutakhir serta memetakan batasan penelitian terdahulu.\n"
+                ."2. **Penyusunan Naskah Standar IMRaD**:\n"
+                ."   - **Introduction**: Mengembangkan latar belakang piramida terbalik dan perumusan pertanyaan riset.\n"
+                ."   - **Methods**: Merancang operasionalisasi variabel, teknik sampling, dan uji reliabilitas/validitas instrumen.\n"
+                ."   - **Results & Discussion**: Membantu sintesis temuan data empiris dan perbandingannya dengan teori rujukan.\n"
+                ."3. **Penyuntingan Akademik & PUEBI**: Memperbaiki tata bahasa formal, struktur kalimat SPOK lugas, serta mengeliminasi diksi ambigu.\n"
+                ."4. **Format Sitasi & Gaya Selingkung**: Menata referensi siap pakai (APA 7th, IEEE, dsb.) sesuai *Author Guidelines* jurnal target Anda.\n\n"
+                .'Bagian mana dari naskah publikasi Anda yang ingin kita kerjakan atau diskusikan terlebih dahulu?';
+        } elseif (str_contains($lowerPrompt, 'hipotesis')) {
+            $reply = "Berdasarkan perumusan masalah riset Anda, model **{$model}** menyarankan rancangan hipotesis berikut:\n\n"
+                ."1. **Hipotesis Terarah (Ha)**: Terdapat pengaruh positif dan signifikan dari variabel independen (X) terhadap variabel dependen (Y).\n"
+                ."2. **Hipotesis Nol (H0)**: Tidak terdapat pengaruh signifikan dari variabel independen (X) terhadap variabel dependen (Y).\n\n"
+                ."**Rekomendasi Uji Statistik:**\n"
+                ."- Gunakan analisis regresi linier atau SEM-PLS dengan taraf signifikansi α = 0.05 (*p-value* < 0.05) untuk verifikasi empiris.\n\n"
+                .'Apakah Anda ingin menyesuaikan nama variabel operasional untuk hipotesis ini?';
+        } elseif (str_contains($lowerPrompt, 'judul') || str_contains($lowerPrompt, 'topik')) {
+            $reply = "Berikut adalah rekomendasi judul dan fokus riset dari model **{$model}**:\n\n"
+                ."1. *Analisis Pengaruh Variabel Utama terhadap Efektivitas Sistem dalam Konteks Kontemporer: Studi Empiris.*\n"
+                ."2. *Model Prediktif Berbasis Data untuk Peningkatan Performa dan Keberlanjutan Publikasi Akademik.*\n"
+                ."3. *Eksplorasi Faktor Determinan Keberhasilan Implementasi Kebijakan: Pendekatan Mixed-Methods.*\n\n"
+                .'Silakan tentukan variabel utama Anda, dan kita dapat mempersempit ruang lingkupnya menjadi judul naskah yang siap diajukan.';
+        } elseif (in_array($lowerPrompt, ['halo', 'hai', 'hello', 'hi', 'selamat pagi', 'selamat siang', 'selamat sore', 'selamat malam', 'assalamualaikum'])) {
+            $reply = "Halo! Saya adalah asisten cerdas AI dari model **{$model}** ({$provider->name}).\n\n"
+                ."Saya siap membantu Anda dalam penyusunan publikasi ilmiah, desain metodologi riset, formulasi hipotesis, penyuntingan bahasa akademik standar PUEBI, dan format sitasi.\n\n"
+                .'Ada topik riset atau draf naskah yang ingin kita bahas hari ini?';
+        } elseif (str_contains($lowerPrompt, 'metode') || str_contains($lowerPrompt, 'metodologi')) {
             $reply = "Berdasarkan pertanyaan Anda mengenai rancangan metodologi, model **{$model}** merekomendasikan pendekatan berikut:\n\n"
                 ."1. **Desain Penelitian**: Gunakan pendekatan *Mixed Methods* (kuantitatif didukung triangulasi kualitatif) untuk memastikan kedalaman data sekaligus validitas statistik.\n"
                 ."2. **Instrumen Pengumpulan Data**: Validasi reliabilitas butir instrumen menggunakan uji Alpha Cronbach (> 0.70) atau pedoman wawancara semi-terstruktur.\n"
@@ -758,13 +836,13 @@ class AiStudioService
                 ."- **IEEE Style**: [1] A. A. Penulis, \"Judul artikel,\" *Nama Jurnal*, vol. x, no. x, pp. xxx–xxx, Tahun.\n\n"
                 .'Silakan tempelkan daftar judul atau DOI yang ingin Anda konversikan ke format referensi siap pakai.';
         } else {
-            $reply = "Halo! Saya adalah asisten kecerdasan buatan dari model **{$model}** yang terhubung via **{$provider->name}**.\n\n"
-                ."Merespons pertanyaan Anda: *\"{$cleanPrompt}\"*\n\n"
-                ."Dalam konteks riset dan penulisan karya ilmiah, terdapat beberapa aspek strategis yang perlu dicermati:\n\n"
-                ."1. **Landasan Teoretis**: Pastikan rujukan mutakhir (terbitan 5 tahun terakhir) dari jurnal bereputasi tinggi.\n"
-                ."2. **Ketajaman Argumen**: Susun narasi berbasis bukti empiris dan hindari generalisasi tanpa sitasi penguat.\n"
-                ."3. **Struktur Bahasa**: Gunakan kaidah PUEBI formal dengan struktur kalimat SPOK yang lugas.\n\n"
-                .'Bagian mana dari naskah ini yang ingin kita kembangkan atau periksa lebih mendalam?';
+            $reply = "Halo! Saya adalah asisten cerdas AI dari model **{$model}** ({$provider->name}).\n\n"
+                ."Mengenai pertanyaan Anda terkait *\"{$cleanPrompt}\"*:\n\n"
+                ."Dalam konteks riset dan penulisan karya ilmiah, hal ini dapat ditinjau melalui:\n\n"
+                ."1. **Tinjauan Konseptual**: Membedah variabel atau dimensi utama dari topik yang Anda tanyakan dengan rujukan teori mutakhir.\n"
+                ."2. **Pendekatan Analitis**: Mengaitkan konsep ini dengan bukti empiris atau kerangka berpikir yang logis dan terstruktur.\n"
+                ."3. **Aplikasi Penulisan**: Menuangkan gagasan ini ke dalam paragraf akademik yang kohesif sesuai kaidah publikasi ilmiah.\n\n"
+                .'Bagian mana dari topik ini yang ingin kita kembangkan atau periksa lebih mendalam?';
         }
 
         return [

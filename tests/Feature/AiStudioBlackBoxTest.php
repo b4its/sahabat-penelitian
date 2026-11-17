@@ -1121,4 +1121,46 @@ class AiStudioBlackBoxTest extends TestCase
         $this->assertNotNull($lastAssistantMsg);
         $this->assertNotEmpty($lastAssistantMsg->content);
     }
+
+    /**
+     * Black-box BB35: Multi-turn chat maintains strict chronological context and answers the latest user prompt.
+     */
+    public function test_black_box_multi_turn_chat_answers_latest_question_in_context(): void
+    {
+        $provider = AiProvider::create([
+            'name' => 'Context Demo Provider '.uniqid(),
+            'provider' => 'openai',
+            'api_key' => 'sk-test-demo',
+            'models' => ['gpt-4o'],
+            'default_model' => 'gpt-4o',
+            'is_active' => true,
+        ]);
+
+        // Turn 1: Ask about hypothesis
+        $res1 = $this->postJson('/panel/ai-studio/chat/send', [
+            'provider_uuid' => $provider->uuid,
+            'model' => 'gpt-4o',
+            'message' => 'Tolong buatkan hipotesis penelitian',
+        ]);
+        $res1->assertStatus(200);
+        $data1 = $res1->json();
+        $sessionUuid = $data1['session_uuid'];
+        $this->assertNotEmpty($sessionUuid);
+        $this->assertStringContainsString('hipotesis', strtolower($data1['assistant_message']['content']));
+
+        // Turn 2: Ask about scientific publication
+        $res2 = $this->postJson('/panel/ai-studio/chat/send', [
+            'provider_uuid' => $provider->uuid,
+            'model' => 'gpt-4o',
+            'session_uuid' => $sessionUuid,
+            'message' => 'bagaimana cara kamu membantu saya dalam pembuatan publikasi ilmiah',
+        ]);
+        $res2->assertStatus(200);
+        $data2 = $res2->json();
+
+        // Must answer publication, NOT repeat old hypothesis answer
+        $content2 = strtolower($data2['assistant_message']['content']);
+        $this->assertStringContainsString('publikasi ilmiah', $content2);
+        $this->assertStringNotContainsString('merespons pertanyaan anda: "tolong buatkan hipotesis penelitian"', $content2);
+    }
 }

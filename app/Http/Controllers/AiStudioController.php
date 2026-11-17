@@ -417,8 +417,8 @@ class AiStudioController extends Controller
             'model_used' => $validated['model'],
         ]);
 
-        // Build messages array
-        $recentMessages = $session->messages()->latest()->take(10)->get()->reverse();
+        // Build messages array (last 10 messages in strictly chronological order ending with latest user message)
+        $recentMessages = $session->messages()->reorder('id', 'desc')->take(10)->get()->reverse()->values();
         $messagesPayload = [];
         foreach ($recentMessages as $msg) {
             $messagesPayload[] = [
