@@ -84,6 +84,16 @@ class AiStudioController extends Controller
     }
 
     /**
+     * Get identifiers and names of all providers for selection.
+     */
+    public function allProviderUuids(): JsonResponse
+    {
+        return response()->json([
+            'providers' => AiProvider::latest('id')->get(['uuid', 'name']),
+        ]);
+    }
+
+    /**
      * Get JSON list of active providers and their available models.
      */
     public function getProvidersJson(): JsonResponse

@@ -344,7 +344,7 @@
                     <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">
                         <tr>
                             <!-- Multiple Choice Header Checkbox -->
-                            <th scope="col" class="w-12 px-4 py-3.5 text-center">
+                            <th scope="col" class="w-12 px-4 py-3.5 text-center relative">
                                 <label for="select-all-providers" class="sr-only">Pilih Semua Provider</label>
                                 <input
                                     type="checkbox"
@@ -352,6 +352,14 @@
                                     class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 dark:bg-slate-800 cursor-pointer"
                                     title="Pilih semua provider pada halaman ini"
                                 />
+                                <button type="button" id="provider-select-options-toggle" aria-label="Buka opsi pilihan provider" aria-expanded="false" aria-controls="provider-select-options" class="p-1 rounded text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer">
+                                    <i class="fa-solid fa-chevron-down"></i>
+                                </button>
+                                <div id="provider-select-options" data-all-url="{{ route('panel.ai-studio.providers.all-uuids') }}" class="hidden absolute left-2 top-full w-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-2 z-40 text-left normal-case text-xs">
+                                    <button type="button" id="provider-select-page" class="w-full text-left px-3 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer">Seluruh record di paginasi ini ({{ $providers->count() }})</button>
+                                    <button type="button" id="provider-select-all-records" class="w-full text-left px-3 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer">Keseluruhan record koneksi provider ({{ $providers->total() }})</button>
+                                    <button type="button" id="provider-deselect-all" class="w-full text-left px-3 py-2 font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer">Batalkan Pilihan</button>
+                                </div>
                             </th>
                             <th scope="col" class="px-4 py-3.5">Provider &amp; Nama</th>
                             <th scope="col" class="px-4 py-3.5">Endpoint / Base URL</th>
@@ -1799,9 +1807,7 @@
 
         // Restore checkbox checked state based on storage
         rowCheckboxes.forEach(cb => {
-            if (stored[cb.value]) {
-                cb.checked = true;
-            }
+            cb.checked = !!stored[cb.value];
         });
 
         const pageSelectedCount = rowCheckboxes.filter(cb => cb.checked).length;
@@ -2520,10 +2526,68 @@
         const clearBtn = document.getElementById('btn-clear-selection');
         const bulkDestroyBtn = document.getElementById('btn-bulk-destroy');
         const confirmDeleteBtn = document.getElementById('btn-confirm-delete-action');
+        const optionsToggle = document.getElementById('provider-select-options-toggle');
+        const optionsMenu = document.getElementById('provider-select-options');
+        const selectPageBtn = document.getElementById('provider-select-page');
+        const selectRecordsBtn = document.getElementById('provider-select-all-records');
+        const deselectBtn = document.getElementById('provider-deselect-all');
+        let selectionVersion = 0;
+
+        function closeProviderOptions() {
+            optionsMenu.classList.add('hidden');
+            optionsToggle.setAttribute('aria-expanded', 'false');
+        }
+
+        optionsToggle.addEventListener('click', () => {
+            const isOpen = optionsMenu.classList.toggle('hidden') === false;
+            optionsToggle.setAttribute('aria-expanded', String(isOpen));
+        });
+        document.addEventListener('click', (event) => {
+            if (!optionsMenu.contains(event.target) && !optionsToggle.contains(event.target)) closeProviderOptions();
+        });
+        selectPageBtn.addEventListener('click', () => {
+            selectionVersion++;
+            const selected = {};
+            rowCheckboxes.forEach(cb => {
+                selected[cb.value] = { uuid: cb.value, name: cb.getAttribute('data-name') || cb.value };
+            });
+            saveStoredProviders(selected);
+            updateProviderSelectionUI();
+            closeProviderOptions();
+        });
+        selectRecordsBtn.addEventListener('click', async () => {
+            const version = ++selectionVersion;
+            closeProviderOptions();
+            selectRecordsBtn.disabled = true;
+            try {
+                const response = await fetch(optionsMenu.dataset.allUrl, { headers: { 'Accept': 'application/json' } });
+                if (!response.ok) throw new Error('Gagal mengambil daftar provider');
+                const data = await response.json();
+                if (!Array.isArray(data.providers)) throw new Error('Daftar provider tidak valid');
+                if (version !== selectionVersion) return;
+                const selected = {};
+                data.providers.forEach(provider => {
+                    selected[provider.uuid] = { uuid: provider.uuid, name: provider.name };
+                });
+                saveStoredProviders(selected);
+                updateProviderSelectionUI();
+            } catch (error) {
+                if (version === selectionVersion) alert('Gagal memilih semua provider. Silakan coba lagi.');
+            } finally {
+                selectRecordsBtn.disabled = false;
+            }
+        });
+        deselectBtn.addEventListener('click', () => {
+            selectionVersion++;
+            clearStoredProviders();
+            updateProviderSelectionUI();
+            closeProviderOptions();
+        });
 
         // Select All Handler
         if (selectAllCheckbox) {
             selectAllCheckbox.addEventListener('change', () => {
+                selectionVersion++;
                 const targetState = selectAllCheckbox.checked;
                 const stored = getStoredProviders();
                 rowCheckboxes.forEach(cb => {
@@ -2545,6 +2609,7 @@
         // Individual Row Checkbox Handler
         rowCheckboxes.forEach(cb => {
             cb.addEventListener('change', () => {
+                selectionVersion++;
                 const stored = getStoredProviders();
                 if (cb.checked) {
                     stored[cb.value] = {
@@ -2562,6 +2627,7 @@
         // Clear Selection Handler
         if (clearBtn) {
             clearBtn.addEventListener('click', () => {
+                selectionVersion++;
                 clearStoredProviders();
                 rowCheckboxes.forEach(cb => {
                     cb.checked = false;
@@ -2629,6 +2695,7 @@
         // Close Dropdown / Modal on Escape
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                closeProviderOptions();
                 closeCustomDeleteAlert();
                 const provDropdown = document.getElementById('chat-provider-dropdown');
                 const provChevron = document.getElementById('chat-provider-chevron');
