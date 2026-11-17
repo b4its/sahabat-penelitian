@@ -1027,6 +1027,34 @@
                     </div>
                 </div>
 
+                <!-- 4.1 Auto Fetch Models Action Block -->
+                <div class="rounded-xl border border-blue-200/80 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/30 p-3 space-y-2">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="text-xs font-bold text-blue-900 dark:text-blue-200 flex items-center gap-1.5">
+                                <i class="fa-solid fa-wand-magic-sparkles text-blue-600 dark:text-blue-400"></i>
+                                Deteksi Model Otomatis
+                            </span>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+                                Baca dan deteksi daftar model langsung dari server endpoint / proxy LLM.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            id="btn-auto-fetch-models"
+                            onclick="autoFetchProviderModels()"
+                            class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition shrink-0 cursor-pointer disabled:opacity-50"
+                        >
+                            <i id="icon-fetch-models-idle" class="fa-solid fa-arrows-rotate text-xs"></i>
+                            <i id="icon-fetch-models-spinner" class="fa-solid fa-circle-notch fa-spin text-xs hidden"></i>
+                            <span id="label-fetch-models-text">Deteksi Model</span>
+                        </button>
+                    </div>
+
+                    <!-- Status message display -->
+                    <div id="fetch-models-feedback" class="hidden text-xs rounded-lg px-2.5 py-1.5 font-medium"></div>
+                </div>
+
                 <!-- 5. Configured Models Section (Hidden when adding provider, shown on Edit) -->
                 <div id="container-provider-models" class="space-y-3 pt-3 border-t border-blue-100 dark:border-blue-900/40 hidden">
                     <div class="flex items-center justify-between">
@@ -1565,14 +1593,21 @@
         }
     }
 
-    // Modal Add Provider (Models section is hidden)
+    // Modal Add Provider (Models section is hidden by default until fetched or edited)
     function openAddProviderModal() {
         document.getElementById('modal-provider-title').textContent = 'Tambah AI Provider Baru';
         document.getElementById('provider-edit-uuid').value = '';
         document.getElementById('form-provider').reset();
         document.getElementById('input-provider-active').checked = true;
 
-        // Hide models section completely on Add
+        // Reset feedback badge
+        const feedback = document.getElementById('fetch-models-feedback');
+        if (feedback) {
+            feedback.className = 'hidden text-xs rounded-lg px-2.5 py-1.5 font-medium';
+            feedback.innerHTML = '';
+        }
+
+        // Hide models section completely on Add by default
         const containerModels = document.getElementById('container-provider-models');
         if (containerModels) {
             containerModels.classList.add('hidden');
@@ -1601,6 +1636,13 @@
         document.getElementById('input-provider-key').placeholder = provider.masked_api_key || 'Kunci tersimpan (kosongkan jika tidak diganti)';
         document.getElementById('input-provider-active').checked = Boolean(provider.is_active);
 
+        // Reset feedback badge
+        const feedback = document.getElementById('fetch-models-feedback');
+        if (feedback) {
+            feedback.className = 'hidden text-xs rounded-lg px-2.5 py-1.5 font-medium';
+            feedback.innerHTML = '';
+        }
+
         // Show models section on Edit
         const containerModels = document.getElementById('container-provider-models');
         if (containerModels) {
@@ -1617,6 +1659,86 @@
 
         setupModelMultiSelect(provider.provider, initialModels, provider.default_model);
         document.getElementById('modal-provider').classList.remove('hidden');
+    }
+
+    // Live auto-fetch models from endpoint
+    async function autoFetchProviderModels() {
+        const driver = document.getElementById('input-provider-driver').value;
+        const urlInput = document.getElementById('input-provider-url');
+        const baseUrl = (urlInput?.value || '').trim();
+        const apiKey = (document.getElementById('input-provider-key')?.value || '').trim();
+
+        const feedback = document.getElementById('fetch-models-feedback');
+        const btn = document.getElementById('btn-auto-fetch-models');
+        const iconIdle = document.getElementById('icon-fetch-models-idle');
+        const iconSpinner = document.getElementById('icon-fetch-models-spinner');
+        const labelText = document.getElementById('label-fetch-models-text');
+
+        if (btn) btn.disabled = true;
+        if (iconIdle) iconIdle.classList.add('hidden');
+        if (iconSpinner) iconSpinner.classList.remove('hidden');
+        if (labelText) labelText.textContent = 'Membaca...';
+
+        if (feedback) {
+            feedback.className = 'text-xs rounded-lg px-2.5 py-1.5 font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300';
+            feedback.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menghubungi server endpoint untuk membaca daftar model...';
+            feedback.classList.remove('hidden');
+        }
+
+        try {
+            const res = await fetch('/panel/ai-studio/providers/fetch-models', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    provider: driver,
+                    base_url: baseUrl,
+                    api_key: apiKey
+                })
+            });
+
+            const data = await res.json();
+
+            if (data.models && data.models.length > 0) {
+                // Update URL if normalized
+                if (data.effective_base_url && urlInput) {
+                    urlInput.value = data.effective_base_url;
+                }
+
+                // Unhide models container
+                const containerModels = document.getElementById('container-provider-models');
+                if (containerModels) {
+                    containerModels.classList.remove('hidden');
+                }
+
+                // Populate multi-select with detected models
+                setupModelMultiSelect(driver, data.models, data.default_model || data.models[0]);
+                selectAllModels();
+
+                if (feedback) {
+                    feedback.className = 'text-xs rounded-lg px-2.5 py-1.5 font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
+                    feedback.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> Berhasil mendeteksi <strong>${data.models.length} model</strong> secara otomatis dari server endpoint.`;
+                }
+            } else {
+                if (feedback) {
+                    feedback.className = 'text-xs rounded-lg px-2.5 py-1.5 font-medium bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-800';
+                    feedback.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i> ${data.message || 'Tidak ada model yang ditemukan pada endpoint ini.'}`;
+                }
+            }
+        } catch (err) {
+            if (feedback) {
+                feedback.className = 'text-xs rounded-lg px-2.5 py-1.5 font-medium bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-800';
+                feedback.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i> Gagal menghubungi server: ${err.message}`;
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+            if (iconIdle) iconIdle.classList.remove('hidden');
+            if (iconSpinner) iconSpinner.classList.add('hidden');
+            if (labelText) labelText.textContent = 'Deteksi Model';
+        }
     }
 
     function closeProviderModal() {
@@ -1744,6 +1866,9 @@
                 alert(`[Sukses] ${data.message}`);
                 if (timestampSpan) {
                     timestampSpan.textContent = `Diuji: baru saja (${data.latency_ms} ms)`;
+                }
+                if (data.models_count && data.models_count > 0) {
+                    setTimeout(() => window.location.reload(), 1000);
                 }
             } else {
                 alert(`[Gagal] ${data.message}`);
