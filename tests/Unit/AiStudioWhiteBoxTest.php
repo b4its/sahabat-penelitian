@@ -10,6 +10,7 @@ use App\Services\AiStudioService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -567,5 +568,106 @@ class AiStudioWhiteBoxTest extends TestCase
         $this->assertGreaterThanOrEqual(6, $providers->total());
         $this->assertTrue($providers->hasPages());
         $this->assertEquals('connections', $data['activeTab']);
+    }
+
+    /**
+     * White-box WB20: Service getEffectiveBaseUrl normalizes OpenAI-compatible URLs lacking /v1.
+     */
+    public function test_white_box_effective_base_url_normalization(): void
+    {
+        $this->assertEquals('http://localhost:20128/v1', $this->aiStudioService->getEffectiveBaseUrl('http://localhost:20128', 'custom'));
+        $this->assertEquals('http://localhost:20128/v1', $this->aiStudioService->getEffectiveBaseUrl('http://localhost:20128/', 'openai'));
+        $this->assertEquals('http://localhost:20128/v1', $this->aiStudioService->getEffectiveBaseUrl('http://localhost:20128/v1', 'custom'));
+        $this->assertEquals('https://api.openai.com/v1', $this->aiStudioService->getEffectiveBaseUrl('https://api.openai.com/v1', 'openai'));
+        $this->assertEquals('https://api.groq.com/openai/v1', $this->aiStudioService->getEffectiveBaseUrl('https://api.groq.com/openai/v1', 'groq'));
+        $this->assertEquals('http://localhost:11434', $this->aiStudioService->getEffectiveBaseUrl('http://localhost:11434', 'ollama'));
+    }
+
+    /**
+     * White-box WB21: Service fetchModels successfully probes and extracts models from OpenAI-compatible endpoint.
+     */
+    public function test_white_box_service_fetch_models_mocked(): void
+    {
+        Http::fake([
+            'http://test-provider.local/v1/models' => Http::response([
+                'object' => 'list',
+                'data' => [
+                    ['id' => 'model-alpha', 'object' => 'model'],
+                    ['id' => 'model-beta', 'object' => 'model'],
+                ],
+            ], 200),
+        ]);
+
+        $result = $this->aiStudioService->fetchModels('custom', 'http://test-provider.local');
+
+        $this->assertTrue($result['success']);
+        $this->assertEquals(['model-alpha', 'model-beta'], $result['models']);
+        $this->assertEquals('model-alpha', $result['default_model']);
+        $this->assertEquals('http://test-provider.local/v1', $result['effective_base_url']);
+    }
+
+    /**
+     * White-box WB22: Controller fetchModelsEndpoint validates and returns detected models JSON.
+     */
+    public function test_white_box_controller_fetch_models_endpoint(): void
+    {
+        Http::fake([
+            'http://test-proxy.local/v1/models' => Http::response([
+                'data' => [
+                    ['id' => 'fast-reasoner'],
+                    ['id' => 'lightweight-worker'],
+                ],
+            ], 200),
+        ]);
+
+        $request = Request::create('/panel/ai-studio/providers/fetch-models', 'POST', [
+            'provider' => 'custom',
+            'base_url' => 'http://test-proxy.local',
+        ]);
+        $request->headers->set('Accept', 'application/json');
+
+        $response = $this->controller->fetchModelsEndpoint($request);
+        $this->assertInstanceOf(JsonResponse::class, $response);
+
+        $data = $response->getData(true);
+        $this->assertTrue($data['success']);
+        $this->assertEquals(['fast-reasoner', 'lightweight-worker'], $data['models']);
+        $this->assertEquals('fast-reasoner', $data['default_model']);
+    }
+
+    /**
+     * White-box WB23: Controller refreshProviderModels updates existing provider with remote models.
+     */
+    public function test_white_box_controller_refresh_provider_models(): void
+    {
+        Http::fake([
+            'http://refreshable-server.local/v1/models' => Http::response([
+                'data' => [
+                    ['id' => 'gpt-custom-v1'],
+                    ['id' => 'gpt-custom-v2'],
+                ],
+            ], 200),
+        ]);
+
+        $provider = AiProvider::create([
+            'name' => 'Refreshable Provider '.uniqid(),
+            'provider' => 'custom',
+            'base_url' => 'http://refreshable-server.local',
+            'models' => [],
+        ]);
+
+        $response = $this->controller->refreshProviderModels($provider->uuid);
+        $this->assertInstanceOf(JsonResponse::class, $response);
+
+        $data = $response->getData(true);
+        $this->assertTrue($data['success']);
+        $this->assertEquals(['gpt-custom-v1', 'gpt-custom-v2'], $data['models']);
+
+        $provider->refresh();
+        $this->assertEquals(['gpt-custom-v1', 'gpt-custom-v2'], $provider->models);
+        $this->assertEquals('gpt-custom-v1', $provider->default_model);
+        $this->assertEquals('gpt-custom-v1', $provider->frontier_model);
+        $this->assertEquals('gpt-custom-v2', $provider->worker_model);
+        $this->assertEquals('connected', $provider->status);
     }
 }

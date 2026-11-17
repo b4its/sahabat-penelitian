@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AiChatMessage;
 use App\Models\AiChatSession;
 use App\Models\AiProvider;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -910,5 +911,124 @@ class AiStudioBlackBoxTest extends TestCase
         $landingContent = $responseLanding->getContent();
         $landingHasEmoji = (bool) preg_match('/[\x{1F300}-\x{1F9FF}\x{2600}-\x{26FF}\x{2700}-\x{27BF}]/u', $landingContent);
         $this->assertFalse($landingHasEmoji, 'Rendered landing page contains forbidden emoji characters.');
+    }
+
+    /**
+     * Black-box BB29: POST /panel/ai-studio/providers/fetch-models dynamically probes and returns available models.
+     */
+    public function test_black_box_auto_fetch_models_endpoint_success(): void
+    {
+        Http::fake([
+            'http://localhost:20128/v1/models' => Http::response([
+                'object' => 'list',
+                'data' => [
+                    ['id' => 'orchestration', 'object' => 'model'],
+                    ['id' => 'kantong_pelajar', 'object' => 'model'],
+                    ['id' => 'openai/gpt-5.4', 'object' => 'model'],
+                ],
+            ], 200),
+        ]);
+
+        $response = $this->postJson('/panel/ai-studio/providers/fetch-models', [
+            'provider' => 'custom',
+            'base_url' => 'http://localhost:20128',
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJson([
+            'success' => true,
+            'models' => ['orchestration', 'kantong_pelajar', 'openai/gpt-5.4'],
+            'default_model' => 'orchestration',
+            'effective_base_url' => 'http://localhost:20128/v1',
+        ]);
+    }
+
+    /**
+     * Black-box BB30: Creating a provider with base_url and empty models automatically reads and stores remote models.
+     */
+    public function test_black_box_store_provider_auto_detects_models_from_base_url(): void
+    {
+        Http::fake([
+            'http://custom-proxy.local/v1/models' => Http::response([
+                'object' => 'list',
+                'data' => [
+                    ['id' => 'model-reasoner-1'],
+                    ['id' => 'model-worker-1'],
+                ],
+            ], 200),
+        ]);
+
+        $uniqueName = 'Auto Detect Provider '.uniqid();
+        $response = $this->postJson('/panel/ai-studio/providers', [
+            'name' => $uniqueName,
+            'provider' => 'custom',
+            'base_url' => 'http://custom-proxy.local',
+            // models is omitted to trigger auto-detection
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJson(['success' => true]);
+
+        $provider = AiProvider::where('name', $uniqueName)->first();
+        $this->assertNotNull($provider);
+        $this->assertEquals(['model-reasoner-1', 'model-worker-1'], $provider->models);
+        $this->assertEquals('model-reasoner-1', $provider->default_model);
+        $this->assertEquals('model-reasoner-1', $provider->frontier_model);
+        $this->assertEquals('model-worker-1', $provider->worker_model);
+        $this->assertEquals('http://custom-proxy.local/v1', $provider->base_url);
+        $this->assertEquals('connected', $provider->status);
+    }
+
+    /**
+     * Black-box BB31: Modal in AI Studio renders automatic model detection button and feedback container.
+     */
+    public function test_black_box_modal_renders_auto_detect_models_action_block(): void
+    {
+        $response = $this->get('/panel/ai-studio?tab=connections');
+        $response->assertStatus(200);
+
+        $response->assertSee('id="btn-auto-fetch-models"', false);
+        $response->assertSee('id="fetch-models-feedback"', false);
+        $response->assertSee('autoFetchProviderModels()', false);
+        $response->assertSee('Deteksi Model Otomatis', false);
+    }
+
+    /**
+     * Black-box BB32: Test connection on provider automatically populates models and updates base_url.
+     */
+    public function test_black_box_test_connection_populates_models_and_updates_base_url(): void
+    {
+        Http::fake([
+            'http://localhost:20128/v1/models' => Http::response([
+                'object' => 'list',
+                'data' => [
+                    ['id' => 'detected-frontier-m1'],
+                    ['id' => 'detected-worker-m2'],
+                ],
+            ], 200),
+        ]);
+
+        $provider = AiProvider::create([
+            'name' => 'Auto Populate Provider '.uniqid(),
+            'provider' => 'custom',
+            'base_url' => 'http://localhost:20128',
+            'models' => [],
+        ]);
+
+        $response = $this->postJson("/panel/ai-studio/providers/{$provider->uuid}/test");
+        $response->assertStatus(200);
+        $response->assertJson([
+            'success' => true,
+            'models_count' => 2,
+            'models' => ['detected-frontier-m1', 'detected-worker-m2'],
+        ]);
+
+        $provider->refresh();
+        $this->assertEquals(['detected-frontier-m1', 'detected-worker-m2'], $provider->models);
+        $this->assertEquals('detected-frontier-m1', $provider->default_model);
+        $this->assertEquals('detected-frontier-m1', $provider->frontier_model);
+        $this->assertEquals('detected-worker-m2', $provider->worker_model);
+        $this->assertEquals('http://localhost:20128/v1', $provider->base_url);
+        $this->assertEquals('connected', $provider->status);
     }
 }
