@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AiProvider;
+use App\Services\AiStudioService;
 
 /*
 |--------------------------------------------------------------------------
@@ -224,4 +225,149 @@ test('black-box: user can persist custom system prompts for frontier and worker 
     $provider->refresh();
     expect($provider->frontier_system_prompt)->toBe('Instruksi Khusus Frontier: Analisis mendalam metodologi Scopus Q1.')
         ->and($provider->worker_system_prompt)->toBe('Instruksi Khusus Worker: Format PUEBI super cepat tanpa basa-basi.');
+});
+
+test('black-box: personalize page renders editable blueprint textareas, save, reset, and test controls for all flows', function () {
+    $provider = AiProvider::active()->first();
+    expect($provider)->not->toBeNull();
+
+    $response = $this->get('/panel/ai-studio/personalize?provider='.$provider->uuid);
+
+    $response->assertStatus(200);
+
+    $flows = ['brainstorming', 'elaborate', 'grammar', 'citation', 'summarize'];
+    foreach ($flows as $flow) {
+        $response->assertSee('textarea-blueprint-'.$flow, false);
+        $response->assertSee('btn-save-blueprint-'.$flow, false);
+        $response->assertSee('btn-reset-blueprint-'.$flow, false);
+        $response->assertSee('test-input-'.$flow, false);
+        $response->assertSee('btn-run-test-'.$flow, false);
+        $response->assertSee('test-result-wrapper-'.$flow, false);
+        $response->assertSee('test-output-formatted-'.$flow, false);
+    }
+});
+
+test('black-box: user can save customized blueprint prompt via POST endpoint', function () {
+    $provider = AiProvider::create([
+        'name' => 'Blueprint Save Provider '.uniqid(),
+        'provider' => 'openai',
+        'models' => ['gpt-4o', 'gpt-4o-mini'],
+        'default_model' => 'gpt-4o',
+        'is_active' => true,
+    ]);
+
+    $customBlueprint = 'Rancang argumen ilmiah berbasis teori empiris: {{topic}}';
+
+    $response = $this->postJson('/panel/ai-studio/personalize/blueprint/save', [
+        'provider_uuid' => $provider->uuid,
+        'flow_id' => 'brainstorming',
+        'prompt_blueprint' => $customBlueprint,
+        'action' => 'save',
+    ]);
+
+    $response->assertOk()
+        ->assertJson([
+            'success' => true,
+            'is_customized' => true,
+            'prompt_blueprint' => $customBlueprint,
+        ]);
+
+    $provider->refresh();
+    expect($provider->getBlueprintPrompt('brainstorming'))->toBe($customBlueprint);
+});
+
+test('black-box: user can reset customized blueprint prompt back to default via POST endpoint', function () {
+    $provider = AiProvider::create([
+        'name' => 'Blueprint Reset Provider '.uniqid(),
+        'provider' => 'openai',
+        'models' => ['gpt-4o', 'gpt-4o-mini'],
+        'default_model' => 'gpt-4o',
+        'blueprint_prompts' => [
+            'grammar' => 'Custom grammar prompt {{text}}',
+        ],
+        'is_active' => true,
+    ]);
+
+    $response = $this->postJson('/panel/ai-studio/personalize/blueprint/save', [
+        'provider_uuid' => $provider->uuid,
+        'flow_id' => 'grammar',
+        'action' => 'reset',
+    ]);
+
+    $response->assertOk()
+        ->assertJson([
+            'success' => true,
+            'is_customized' => false,
+        ]);
+
+    $provider->refresh();
+    expect($provider->getBlueprintPrompt('grammar'))->toBeNull();
+});
+
+test('black-box: blueprint save endpoint validates flow_id and provider_uuid with 422', function () {
+    $response = $this->postJson('/panel/ai-studio/personalize/blueprint/save', [
+        'provider_uuid' => 'invalid-uuid-format',
+        'flow_id' => 'invalid-flow-name',
+    ]);
+
+    $response->assertStatus(422)
+        ->assertJsonValidationErrors(['provider_uuid', 'flow_id']);
+});
+
+test('black-box: live testing blueprint prompt adapts to role and executes model call', function () {
+    $provider = AiProvider::create([
+        'name' => 'Live Test Provider '.uniqid(),
+        'provider' => 'openai',
+        'models' => ['gpt-4o-front', 'gpt-4o-mini-work'],
+        'default_model' => 'gpt-4o-front',
+        'frontier_model' => 'gpt-4o-front',
+        'worker_model' => 'gpt-4o-mini-work',
+        'is_active' => true,
+    ]);
+
+    // Mock AiStudioService to avoid external API calls during black-box test
+    $mockService = Mockery::mock(AiStudioService::class);
+    $mockService->shouldReceive('chat')
+        ->once()
+        ->withArgs(function ($prov, $model, $messages = null, $systemPrompt = null) {
+            return $model === 'gpt-4o-front';
+        })
+        ->andReturn([
+            'content' => "### Hasil Hipotesis\n- Hipotesis utama terkonfirmasi.",
+            'usage' => ['prompt_tokens' => 30, 'completion_tokens' => 15, 'total_tokens' => 45],
+            'model' => 'gpt-4o-front',
+        ]);
+
+    app()->instance(AiStudioService::class, $mockService);
+
+    $response = $this->postJson('/panel/ai-studio/personalize/blueprint/test', [
+        'provider_uuid' => $provider->uuid,
+        'flow_id' => 'brainstorming',
+        'input_payload' => 'Uji Hipotesis Metode Kualitatif',
+    ]);
+
+    $response->assertOk()
+        ->assertJson([
+            'success' => true,
+            'role' => 'Frontier Model',
+            'model_used' => 'gpt-4o-front',
+        ])
+        ->assertJsonStructure([
+            'content',
+            'formatted_content',
+            'latency_ms',
+            'usage',
+        ]);
+
+    expect($response->json('formatted_content'))->toContain('Hasil Hipotesis');
+});
+
+test('black-box: live testing blueprint prompt validates input with 422', function () {
+    $response = $this->postJson('/panel/ai-studio/personalize/blueprint/test', [
+        'provider_uuid' => 'non-existent-uuid',
+        'flow_id' => 'unknown-flow',
+    ]);
+
+    $response->assertStatus(422)
+        ->assertJsonValidationErrors(['provider_uuid', 'flow_id']);
 });

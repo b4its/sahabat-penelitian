@@ -785,48 +785,178 @@
                                                 <h4 class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">
                                                     Cetak Biru Prompt: {{ $row['name'] }}
                                                 </h4>
+                                                <span id="badge-status-{{ $row['id'] }}">
+                                                    @if(!empty($row['is_customized']))
+                                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800 flex items-center gap-1">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse"></span> Terkustomisasi
+                                                        </span>
+                                                    @else
+                                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                                                            Default Sistem
+                                                        </span>
+                                                    @endif
+                                                </span>
                                             </div>
                                             <div class="flex items-center gap-2">
                                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
                                                     Temp: {{ $row['temperature'] }} | MaxTokens: {{ $row['max_tokens'] }} | Target: {{ $row['latency_target'] }}
                                                 </span>
+                                            </div>
+                                        </div>
+
+                                        <!-- Blueprint Prompt Editor -->
+                                        <div class="space-y-2">
+                                            <div class="flex items-center justify-between">
+                                                <label for="textarea-blueprint-{{ $row['id'] }}" class="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                                                    <i class="fa-solid fa-code {{ $isFrontier ? 'text-purple-600' : 'text-emerald-600' }}"></i>
+                                                    Template Blueprint Prompt (Dapat Diperbarui):
+                                                </label>
+                                                <span class="text-[10px] text-slate-400">Gunakan tag variabel dinamis seperti <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-blue-500 font-mono">@{{topic}}</code> / <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-blue-500 font-mono">@{{selection}}</code> / <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-blue-500 font-mono">@{{text}}</code></span>
+                                            </div>
+                                            <textarea
+                                                id="textarea-blueprint-{{ $row['id'] }}"
+                                                rows="4"
+                                                class="w-full p-3 rounded-xl bg-slate-900 text-slate-100 text-xs font-mono leading-relaxed border border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none transition resize-y"
+                                                placeholder="Tulis template blueprint prompt..."
+                                                data-default="{{ $row['default_blueprint'] }}"
+                                            >{{ $row['prompt_blueprint'] }}</textarea>
+
+                                            <!-- Blueprint Action Controls -->
+                                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                                <div class="flex items-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        id="btn-save-blueprint-{{ $row['id'] }}"
+                                                        onclick="saveFlowBlueprint('{{ $row['id'] }}')"
+                                                        class="px-3 py-1.5 rounded-lg {{ $isFrontier ? 'bg-purple-600 hover:bg-purple-700' : 'bg-emerald-600 hover:bg-emerald-700' }} text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                                                    >
+                                                        <i class="fa-solid fa-floppy-disk"></i>
+                                                        <span>Simpan Perubahan Blueprint</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        id="btn-reset-blueprint-{{ $row['id'] }}"
+                                                        onclick="resetFlowBlueprint('{{ $row['id'] }}')"
+                                                        class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+                                                    >
+                                                        <i class="fa-solid fa-rotate-left"></i>
+                                                        <span>Reset ke Default</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onclick="copyPromptText('textarea-blueprint-{{ $row['id'] }}', 'Blueprint Prompt {{ $row['name'] }}')"
+                                                        class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+                                                    >
+                                                        <i class="fa-solid fa-copy"></i>
+                                                        <span>Salin Blueprint</span>
+                                                    </button>
+                                                </div>
+                                                <div id="feedback-blueprint-{{ $row['id'] }}" class="text-xs font-medium"></div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Interactive Direct Testing Section -->
+                                        <div class="rounded-xl border border-blue-200 dark:border-blue-900 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-xs">
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="w-6 h-6 rounded-md bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 flex items-center justify-center text-xs">
+                                                        <i class="fa-solid fa-vial"></i>
+                                                    </span>
+                                                    <h5 class="text-xs font-bold text-slate-900 dark:text-white">
+                                                        Uji Langsung Hasil Blueprint Model
+                                                    </h5>
+                                                </div>
+                                                <div>
+                                                    @if($isFrontier)
+                                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 border border-purple-200 dark:border-purple-800 inline-flex items-center gap-1.5">
+                                                            <i class="fa-solid fa-brain text-[9px]"></i>
+                                                            <span>Frontier Model:</span>
+                                                            <span class="test-runner-model-label-frontier font-mono font-black">{{ $activeModel }}</span>
+                                                        </span>
+                                                    @else
+                                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1.5">
+                                                            <i class="fa-solid fa-bolt text-[9px]"></i>
+                                                            <span>Worker Model:</span>
+                                                            <span class="test-runner-model-label-worker font-mono font-black">{{ $activeModel }}</span>
+                                                        </span>
+                                                    @endif
+                                                </div>
+                                            </div>
+
+                                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                                Uji eksekusi blueprint prompt ini secara langsung menggunakan <strong>{{ $row['role'] }}</strong> yang terpasang untuk melihat respons dan mengevaluasi ketepatan luaran.
+                                            </p>
+
+                                            <!-- Test Input Box -->
+                                            <div class="space-y-1">
+                                                <label for="test-input-{{ $row['id'] }}" class="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1">
+                                                    <i class="fa-solid fa-arrow-right-to-bracket text-blue-500"></i>
+                                                    Masukan Konteks Pengguna (Payload Uji):
+                                                </label>
+                                                <textarea
+                                                    id="test-input-{{ $row['id'] }}"
+                                                    rows="2"
+                                                    class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-mono leading-relaxed focus:ring-2 focus:ring-blue-500 focus:outline-none transition resize-y"
+                                                    placeholder="Tuliskan payload teks uji..."
+                                                >{{ $row['sample_input'] }}</textarea>
+                                            </div>
+
+                                            <!-- Test Action Button -->
+                                            <div class="flex items-center justify-between gap-2 pt-1">
+                                                <span class="text-[10px] text-slate-400">
+                                                    Peran eksekusi otomatis disesuaikan ke: <strong>{{ $row['role'] }}</strong>
+                                                </span>
                                                 <button
                                                     type="button"
-                                                    onclick="copyRawText(`{{ addslashes($row['prompt_blueprint']) }}`, 'Blueprint Prompt {{ $row['name'] }}')"
-                                                    class="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+                                                    id="btn-run-test-{{ $row['id'] }}"
+                                                    onclick="testFlowBlueprint('{{ $row['id'] }}')"
+                                                    class="px-4 py-2 rounded-xl {{ $isFrontier ? 'bg-purple-600 hover:bg-purple-700' : 'bg-emerald-600 hover:bg-emerald-700' }} text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                                 >
-                                                    <i class="fa-solid fa-copy"></i> Salin Blueprint
+                                                    <i class="fa-solid fa-play text-[10px]"></i>
+                                                    <span>Tes Hasil Model ({{ $row['role'] }})</span>
                                                 </button>
                                             </div>
+
+                                            <!-- Live Test Result Output Container -->
+                                            <div id="test-result-wrapper-{{ $row['id'] }}" class="hidden p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2 animate-in fade-in">
+                                                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-700 text-xs">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                                            <i class="fa-solid fa-square-check text-emerald-500"></i>
+                                                            Hasil Uji Eksekusi Model
+                                                        </span>
+                                                        <span id="test-meta-model-{{ $row['id'] }}" class="font-mono text-[11px] font-bold {{ $isFrontier ? 'text-purple-600 dark:text-purple-400' : 'text-emerald-600 dark:text-emerald-400' }}"></span>
+                                                    </div>
+                                                    <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                                                        <span id="test-meta-latency-{{ $row['id'] }}" class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"></span>
+                                                        <span id="test-meta-tokens-{{ $row['id'] }}" class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"></span>
+                                                        <span id="test-meta-time-{{ $row['id'] }}" class="text-slate-400"></span>
+                                                    </div>
+                                                </div>
+
+                                                <div id="test-output-formatted-{{ $row['id'] }}" class="prose prose-xs dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 text-xs leading-relaxed font-sans p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 select-text"></div>
+
+                                                <div class="flex items-center justify-between pt-1 text-[11px]">
+                                                    <span class="text-[10px] text-slate-400">Luaran respons di-render sesuai format markdown.</span>
+                                                    <button
+                                                        type="button"
+                                                        onclick="copyElementText('test-output-formatted-{{ $row['id'] }}', 'Hasil Uji Model')"
+                                                        class="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+                                                    >
+                                                        <i class="fa-solid fa-copy"></i> Salin Hasil Uji
+                                                    </button>
+                                                </div>
+                                            </div>
                                         </div>
 
-                                        <!-- Blueprint Prompt Box -->
-                                        <div>
-                                            <div class="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                                                <i class="fa-solid fa-file-code {{ $isFrontier ? 'text-purple-600' : 'text-emerald-600' }}"></i>
-                                                Template Prompt yang Diinjeksikan ke Model:
+                                        <!-- Verified Reference Baseline -->
+                                        <div class="p-3 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800/80 text-xs">
+                                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
+                                                <i class="fa-solid fa-clipboard-check text-blue-500"></i> Standar Contoh Luaran Terverifikasi:
                                             </div>
-                                            <pre class="p-3 rounded-lg bg-slate-900 text-slate-100 text-xs font-mono leading-relaxed overflow-x-auto whitespace-pre-wrap select-all">{{ $row['prompt_blueprint'] }}</pre>
-                                        </div>
-
-                                        <!-- Real Example: Input & Expected Output Payload -->
-                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                                            <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
-                                                    <i class="fa-solid fa-arrow-right-to-bracket text-blue-500"></i> Contoh Input Payload (Konteks Pengguna):
-                                                </div>
-                                                <p class="font-mono text-slate-700 dark:text-slate-300 text-[11px] leading-relaxed">
-                                                    "{{ $row['sample_input'] }}"
-                                                </p>
-                                            </div>
-                                            <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
-                                                    <i class="fa-solid fa-arrow-right-from-bracket text-emerald-500"></i> Contoh Luaran Model Terverifikasi:
-                                                </div>
-                                                <p class="font-mono text-slate-700 dark:text-slate-300 text-[11px] leading-relaxed">
-                                                    "{{ $row['sample_output'] }}"
-                                                </p>
-                                            </div>
+                                            <p class="font-mono text-slate-700 dark:text-slate-300 text-[11px] leading-relaxed">
+                                                "{{ $row['sample_output'] }}"
+                                            </p>
                                         </div>
                                     </div>
                                 </td>
@@ -1154,6 +1284,11 @@
         if (m1) m1.textContent = modelName;
         if (m2) m2.textContent = modelName;
 
+        // Update test runner frontier model labels
+        document.querySelectorAll('.test-runner-model-label-frontier').forEach(el => {
+            el.textContent = modelName;
+        });
+
         // Highlight active item
         document.querySelectorAll('#frontier-model-options-list .frontier-model-option-item').forEach(item => {
             const isActive = item.getAttribute('data-model') === modelName;
@@ -1240,6 +1375,11 @@
         if (m2) m2.textContent = modelName;
         if (m3) m3.textContent = modelName;
 
+        // Update test runner worker model labels
+        document.querySelectorAll('.test-runner-model-label-worker').forEach(el => {
+            el.textContent = modelName;
+        });
+
         // Highlight active item
         document.querySelectorAll('#worker-model-options-list .worker-model-option-item').forEach(item => {
             const isActive = item.getAttribute('data-model') === modelName;
@@ -1277,6 +1417,279 @@
         const el = document.getElementById(textareaId);
         if (!el) return;
         copyRawText(el.value, label);
+    }
+
+    function copyElementText(elementId, label) {
+        const el = document.getElementById(elementId);
+        if (!el) return;
+        copyRawText(el.innerText || el.textContent, label);
+    }
+
+    function formatMarkdown(text) {
+        if (!text) return '';
+        if (window.marked && typeof window.marked.parse === 'function') {
+            try {
+                return window.marked.parse(text);
+            } catch (e) {
+                console.warn('Marked parse error, using fallback:', e);
+            }
+        }
+        let html = escapeHtml(text);
+        html = html.replace(/```([a-z0-9_-]*)\n?([\s\S]*?)```/g, '<pre class="p-2.5 rounded bg-slate-900 text-slate-100 overflow-x-auto my-2 text-xs font-mono"><code class="language-$1">$2</code></pre>');
+        html = html.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-blue-600 font-mono text-[11px]">$1</code>');
+        html = html.replace(/^### (.*$)/gim, '<h3 class="text-xs font-bold text-slate-900 dark:text-white mt-2 mb-1">$1</h3>');
+        html = html.replace(/^## (.*$)/gim, '<h2 class="text-sm font-bold text-slate-900 dark:text-white mt-2 mb-1">$1</h2>');
+        html = html.replace(/^# (.*$)/gim, '<h1 class="text-base font-bold text-slate-900 dark:text-white mt-2 mb-1">$1</h1>');
+        html = html.replace(/^\> (.*$)/gim, '<blockquote class="border-l-2 border-slate-400 pl-2 italic text-slate-600 dark:text-slate-400 my-1">$1</blockquote>');
+        html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        html = html.replace(/__(.*?)__/g, '<strong>$1</strong>');
+        html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+        html = html.replace(/_([^_]+)_/g, '<em>$1</em>');
+        html = html.replace(/^\s*[-*]\s+(.*$)/gim, '<li class="ml-4 list-disc">$1</li>');
+        html = html.replace(/^\s*\d+\.\s+(.*$)/gim, '<li class="ml-4 list-decimal">$1</li>');
+        html = html.replace(/\n\n+/g, '</p><p class="mt-1.5">');
+        html = html.replace(/\n/g, '<br>');
+        return '<p>' + html + '</p>';
+    }
+
+    // Save Customized Blueprint Prompt for a specific flow
+    async function saveFlowBlueprint(flowId) {
+        const textarea = document.getElementById('textarea-blueprint-' + flowId);
+        const providerUuid = document.getElementById('input-provider-uuid')?.value;
+        const btn = document.getElementById('btn-save-blueprint-' + flowId);
+        const feedback = document.getElementById('feedback-blueprint-' + flowId);
+
+        if (!textarea || !providerUuid) {
+            showToastNotification('Gagal: Provider atau form input tidak valid.');
+            return;
+        }
+
+        const originalBtnHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+        }
+
+        try {
+            const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+            const response = await fetch('{{ route("panel.ai-studio.personalize.blueprint.save") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': token
+                },
+                body: JSON.stringify({
+                    provider_uuid: providerUuid,
+                    flow_id: flowId,
+                    prompt_blueprint: textarea.value,
+                    action: 'save'
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+                showToastNotification(data.message || 'Blueprint prompt berhasil disimpan!');
+                const badge = document.getElementById('badge-status-' + flowId);
+                if (badge) {
+                    if (data.is_customized) {
+                        badge.innerHTML = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse"></span> Terkustomisasi
+                        </span>`;
+                    } else {
+                        badge.innerHTML = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                            Default Sistem
+                        </span>`;
+                    }
+                }
+                if (feedback) {
+                    feedback.textContent = 'Tersimpan';
+                    feedback.className = 'text-xs font-semibold text-emerald-600 dark:text-emerald-400';
+                    setTimeout(() => { feedback.textContent = ''; }, 3500);
+                }
+            } else {
+                showToastNotification('Gagal menyimpan: ' + (data.message || 'Terjadi kesalahan'));
+                if (feedback) {
+                    feedback.textContent = data.message || 'Gagal menyimpan';
+                    feedback.className = 'text-xs font-semibold text-rose-500';
+                }
+            }
+        } catch (err) {
+            console.error('Error saving blueprint:', err);
+            showToastNotification('Terjadi kesalahan jaringan.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalBtnHtml;
+            }
+        }
+    }
+
+    // Reset Flow Blueprint Prompt to System Default
+    async function resetFlowBlueprint(flowId) {
+        if (!confirm('Kembalikan blueprint prompt ini ke setelan bawaan sistem?')) {
+            return;
+        }
+
+        const textarea = document.getElementById('textarea-blueprint-' + flowId);
+        const providerUuid = document.getElementById('input-provider-uuid')?.value;
+        const btn = document.getElementById('btn-reset-blueprint-' + flowId);
+        const feedback = document.getElementById('feedback-blueprint-' + flowId);
+
+        if (!textarea || !providerUuid) return;
+
+        const originalBtnHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mereset...';
+        }
+
+        try {
+            const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+            const response = await fetch('{{ route("panel.ai-studio.personalize.blueprint.save") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': token
+                },
+                body: JSON.stringify({
+                    provider_uuid: providerUuid,
+                    flow_id: flowId,
+                    action: 'reset'
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+                textarea.value = data.prompt_blueprint || textarea.dataset.default || '';
+                showToastNotification(data.message || 'Blueprint dikembalikan ke bawaan sistem.');
+                const badge = document.getElementById('badge-status-' + flowId);
+                if (badge) {
+                    badge.innerHTML = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                        Default Sistem
+                    </span>`;
+                }
+                if (feedback) {
+                    feedback.textContent = 'Direset ke default';
+                    feedback.className = 'text-xs font-semibold text-slate-500';
+                    setTimeout(() => { feedback.textContent = ''; }, 3500);
+                }
+            } else {
+                showToastNotification('Gagal reset: ' + (data.message || 'Terjadi kesalahan'));
+            }
+        } catch (err) {
+            console.error('Error resetting blueprint:', err);
+            showToastNotification('Terjadi kesalahan jaringan.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalBtnHtml;
+            }
+        }
+    }
+
+    // Direct Live Test of Flow Blueprint Prompt (Adapts to Frontier or Worker role)
+    async function testFlowBlueprint(flowId) {
+        const textarea = document.getElementById('textarea-blueprint-' + flowId);
+        const inputPayload = document.getElementById('test-input-' + flowId);
+        const providerUuid = document.getElementById('input-provider-uuid')?.value;
+        const btn = document.getElementById('btn-run-test-' + flowId);
+        const resultWrapper = document.getElementById('test-result-wrapper-' + flowId);
+        const outputFormatted = document.getElementById('test-output-formatted-' + flowId);
+        const metaModel = document.getElementById('test-meta-model-' + flowId);
+        const metaLatency = document.getElementById('test-meta-latency-' + flowId);
+        const metaTokens = document.getElementById('test-meta-tokens-' + flowId);
+        const metaTime = document.getElementById('test-meta-time-' + flowId);
+
+        if (!textarea || !providerUuid) {
+            showToastNotification('Provider atau blueprint tidak valid.');
+            return;
+        }
+
+        const frontierFlows = ['brainstorming', 'elaborate'];
+        const isFrontier = frontierFlows.includes(flowId);
+        const activeModel = isFrontier
+            ? (document.getElementById('frontier-model-select')?.value || '')
+            : (document.getElementById('worker-model-select')?.value || '');
+
+        const originalBtnHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[10px]"></i> Menguji (${isFrontier ? 'Frontier' : 'Worker'})...`;
+        }
+
+        if (resultWrapper) {
+            resultWrapper.classList.remove('hidden');
+        }
+        if (outputFormatted) {
+            outputFormatted.innerHTML = `
+                <div class="flex items-center gap-2 text-slate-400 py-3 italic">
+                    <i class="fa-solid fa-circle-notch fa-spin text-blue-500"></i>
+                    <span>Menghubungi model ${escapeHtml(activeModel)} (${isFrontier ? 'Frontier' : 'Worker'})...</span>
+                </div>
+            `;
+        }
+
+        try {
+            const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+            const response = await fetch('{{ route("panel.ai-studio.personalize.blueprint.test") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': token
+                },
+                body: JSON.stringify({
+                    provider_uuid: providerUuid,
+                    flow_id: flowId,
+                    input_payload: inputPayload ? inputPayload.value : '',
+                    prompt_blueprint: textarea.value,
+                    override_model: activeModel
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+                if (metaModel) metaModel.textContent = `${data.model_used} (${data.role})`;
+                if (metaLatency) metaLatency.textContent = `${data.latency_ms} ms`;
+                if (metaTokens) metaTokens.textContent = `Token: ${data.usage?.total_tokens || '-'}`;
+                if (metaTime) metaTime.textContent = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                if (outputFormatted) {
+                    outputFormatted.innerHTML = data.formatted_content || formatMarkdown(data.content || '');
+                }
+
+                showToastNotification(`Uji blueprint berhasil dieksekusi (${data.latency_ms} ms)`);
+            } else {
+                if (outputFormatted) {
+                    outputFormatted.innerHTML = `
+                        <div class="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300">
+                            <strong>Gagal Uji Model:</strong> ${escapeHtml(data.message || 'Terjadi kesalahan saat memanggil model')}
+                        </div>
+                    `;
+                }
+                showToastNotification('Uji blueprint gagal: ' + (data.message || 'Error'));
+            }
+        } catch (err) {
+            console.error('Test execution error:', err);
+            if (outputFormatted) {
+                outputFormatted.innerHTML = `
+                    <div class="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300">
+                        <strong>Error Jaringan:</strong> Gagal menghubungi server atau batas waktu berakhir.
+                    </div>
+                `;
+            }
+            showToastNotification('Terjadi kesalahan koneksi saat pengujian.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalBtnHtml;
+            }
+        }
     }
 
     function copyRawText(text, label) {
@@ -1413,6 +1826,9 @@
                         <span class="w-2 h-2 rounded-full bg-purple-500 shrink-0"></span>
                         <span class="truncate">${escapeHtml(data.frontier_model)}</span>
                     `;
+                    document.querySelectorAll('.test-runner-model-label-frontier').forEach(el => {
+                        el.textContent = data.frontier_model;
+                    });
                 }
 
                 const workerText = document.getElementById('worker-model-selected-text');
@@ -1421,6 +1837,9 @@
                         <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                         <span class="truncate">${escapeHtml(data.worker_model)}</span>
                     `;
+                    document.querySelectorAll('.test-runner-model-label-worker').forEach(el => {
+                        el.textContent = data.worker_model;
+                    });
                 }
 
                 if (data.frontier_system_prompt) {

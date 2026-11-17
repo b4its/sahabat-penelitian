@@ -924,4 +924,187 @@ class AiStudioWhiteBoxTest extends TestCase
         $this->assertEquals($msg2->id, $messages[1]->id);
         $this->assertEquals($msg3->id, $messages[2]->id);
     }
+
+    /**
+     * White-box WB31: AiProvider blueprint_prompts attribute casting and getBlueprintPrompt helper.
+     */
+    public function test_white_box_ai_provider_blueprint_prompts_casting_and_helper(): void
+    {
+        $provider = AiProvider::create([
+            'name' => 'Blueprint Provider '.uniqid(),
+            'provider' => 'openai',
+            'models' => ['gpt-4o', 'gpt-4o-mini'],
+            'default_model' => 'gpt-4o',
+            'blueprint_prompts' => [
+                'brainstorming' => 'Kustomisasi Blueprint Brainstorming: {{topic}}',
+            ],
+        ]);
+
+        $this->assertIsArray($provider->blueprint_prompts);
+        $this->assertEquals('Kustomisasi Blueprint Brainstorming: {{topic}}', $provider->getBlueprintPrompt('brainstorming'));
+        $this->assertNull($provider->getBlueprintPrompt('grammar'));
+        $this->assertEquals('Default fallback', $provider->getBlueprintPrompt('grammar', 'Default fallback'));
+    }
+
+    /**
+     * White-box WB32: getDefaultBlueprintPrompts returns all five standardized workflows.
+     */
+    public function test_white_box_get_default_blueprint_prompts_structure(): void
+    {
+        $defaults = $this->controller->getDefaultBlueprintPrompts();
+
+        $this->assertIsArray($defaults);
+        $this->assertArrayHasKey('brainstorming', $defaults);
+        $this->assertArrayHasKey('elaborate', $defaults);
+        $this->assertArrayHasKey('grammar', $defaults);
+        $this->assertArrayHasKey('citation', $defaults);
+        $this->assertArrayHasKey('summarize', $defaults);
+
+        $this->assertStringContainsString('{{topic}}', $defaults['brainstorming']['blueprint']);
+        $this->assertStringContainsString('{{selection}}', $defaults['elaborate']['blueprint']);
+        $this->assertStringContainsString('{{text}}', $defaults['grammar']['blueprint']);
+        $this->assertStringContainsString('{{reference_data}}', $defaults['citation']['blueprint']);
+        $this->assertStringContainsString('{{context}}', $defaults['summarize']['blueprint']);
+    }
+
+    /**
+     * White-box WB33: compileBlueprintPrompt correctly substitutes dynamic tokens or appends payload.
+     */
+    public function test_white_box_compile_blueprint_prompt_substitutions(): void
+    {
+        // 1. Placeholder replacement
+        $template = 'Analisis topik berikut: {{topic}}. Berikan hipotesis ilmiah.';
+        $compiled = $this->controller->compileBlueprintPrompt($template, 'Kecerdasan Buatan dalam Diagnosa Medis', 'brainstorming');
+        $this->assertEquals('Analisis topik berikut: Kecerdasan Buatan dalam Diagnosa Medis. Berikan hipotesis ilmiah.', $compiled);
+
+        // 2. Selection replacement
+        $templateSel = 'Kembangkan paragraf: {{selection}}';
+        $compiledSel = $this->controller->compileBlueprintPrompt($templateSel, 'Data awal menunjukkan korelasi positif.', 'elaborate');
+        $this->assertEquals('Kembangkan paragraf: Data awal menunjukkan korelasi positif.', $compiledSel);
+
+        // 3. Fallback append when template has no matching placeholder
+        $templateRaw = 'Koreksi seluruh teks akademik di bawah ini.';
+        $compiledRaw = $this->controller->compileBlueprintPrompt($templateRaw, 'analisa data dilakukan dengan sistim komputer', 'grammar');
+        $this->assertStringContainsString('Koreksi seluruh teks akademik di bawah ini.', $compiledRaw);
+        $this->assertStringContainsString('analisa data dilakukan dengan sistim komputer', $compiledRaw);
+    }
+
+    /**
+     * White-box WB34: saveBlueprintPrompt updates database and allows resetting to system default.
+     */
+    public function test_white_box_save_and_reset_blueprint_prompt(): void
+    {
+        $provider = AiProvider::create([
+            'name' => 'Save Blueprint Provider '.uniqid(),
+            'provider' => 'openai',
+            'models' => ['gpt-4o', 'gpt-4o-mini'],
+            'default_model' => 'gpt-4o',
+            'frontier_model' => 'gpt-4o',
+            'worker_model' => 'gpt-4o-mini',
+            'is_active' => true,
+        ]);
+
+        // 1. Save custom blueprint prompt
+        $customPrompt = 'Instruksi PUEBI kustom: Koreksi hanya kata tidak baku {{text}}';
+        $saveReq = Request::create('/panel/ai-studio/personalize/blueprint/save', 'POST', [
+            'provider_uuid' => $provider->uuid,
+            'flow_id' => 'grammar',
+            'prompt_blueprint' => $customPrompt,
+            'action' => 'save',
+        ]);
+
+        $saveResponse = $this->controller->saveBlueprintPrompt($saveReq);
+        $this->assertInstanceOf(JsonResponse::class, $saveResponse);
+        $data = $saveResponse->getData(true);
+        $this->assertTrue($data['success']);
+        $this->assertTrue($data['is_customized']);
+
+        $provider->refresh();
+        $this->assertEquals($customPrompt, $provider->getBlueprintPrompt('grammar'));
+
+        // 2. Reset blueprint prompt to default
+        $resetReq = Request::create('/panel/ai-studio/personalize/blueprint/save', 'POST', [
+            'provider_uuid' => $provider->uuid,
+            'flow_id' => 'grammar',
+            'action' => 'reset',
+        ]);
+
+        $resetResponse = $this->controller->saveBlueprintPrompt($resetReq);
+        $resetData = $resetResponse->getData(true);
+        $this->assertTrue($resetData['success']);
+        $this->assertFalse($resetData['is_customized']);
+        $this->assertNotEmpty($resetData['prompt_blueprint']);
+
+        $provider->refresh();
+        $this->assertNull($provider->getBlueprintPrompt('grammar'));
+    }
+
+    /**
+     * White-box WB35: testBlueprintPrompt routes Frontier role for brainstorming and Worker role for grammar.
+     */
+    public function test_white_box_test_blueprint_prompt_routes_correct_model_role(): void
+    {
+        $provider = AiProvider::create([
+            'name' => 'Test Role Provider '.uniqid(),
+            'provider' => 'openai',
+            'models' => ['gpt-4o-frontier', 'gpt-4o-mini-worker'],
+            'default_model' => 'gpt-4o-frontier',
+            'frontier_model' => 'gpt-4o-frontier',
+            'worker_model' => 'gpt-4o-mini-worker',
+            'is_active' => true,
+        ]);
+
+        $mockService = \Mockery::mock(AiStudioService::class);
+
+        // Expectation 1: Brainstorming flow must use Frontier Model (gpt-4o-frontier)
+        $mockService->shouldReceive('chat')
+            ->once()
+            ->withArgs(function ($prov, $model, $messages = null, $systemPrompt = null) {
+                return $model === 'gpt-4o-frontier';
+            })
+            ->andReturn([
+                'content' => "## Hipotesis Penelitian\n1. Korelasi positif ditemukan.",
+                'usage' => ['prompt_tokens' => 50, 'completion_tokens' => 20, 'total_tokens' => 70],
+                'model' => 'gpt-4o-frontier',
+            ]);
+
+        // Expectation 2: Grammar flow must use Worker Model (gpt-4o-mini-worker)
+        $mockService->shouldReceive('chat')
+            ->once()
+            ->withArgs(function ($prov, $model, $messages = null, $systemPrompt = null) {
+                return $model === 'gpt-4o-mini-worker';
+            })
+            ->andReturn([
+                'content' => 'analisis data dilakukan dengan sistem komputer',
+                'usage' => ['prompt_tokens' => 25, 'completion_tokens' => 10, 'total_tokens' => 35],
+                'model' => 'gpt-4o-mini-worker',
+            ]);
+
+        $testController = new AiStudioController($mockService);
+
+        // Test Brainstorming (Frontier)
+        $reqFrontier = Request::create('/panel/ai-studio/personalize/blueprint/test', 'POST', [
+            'provider_uuid' => $provider->uuid,
+            'flow_id' => 'brainstorming',
+            'input_payload' => 'Uji topik AI',
+        ]);
+        $resFrontier = $testController->testBlueprintPrompt($reqFrontier);
+        $dataFrontier = $resFrontier->getData(true);
+        $this->assertTrue($dataFrontier['success']);
+        $this->assertEquals('Frontier Model', $dataFrontier['role']);
+        $this->assertEquals('gpt-4o-frontier', $dataFrontier['model_used']);
+        $this->assertStringContainsString('<h2>Hipotesis Penelitian</h2>', $dataFrontier['formatted_content']);
+
+        // Test Grammar (Worker)
+        $reqWorker = Request::create('/panel/ai-studio/personalize/blueprint/test', 'POST', [
+            'provider_uuid' => $provider->uuid,
+            'flow_id' => 'grammar',
+            'input_payload' => 'analisa data',
+        ]);
+        $resWorker = $testController->testBlueprintPrompt($reqWorker);
+        $dataWorker = $resWorker->getData(true);
+        $this->assertTrue($dataWorker['success']);
+        $this->assertEquals('Worker Model', $dataWorker['role']);
+        $this->assertEquals('gpt-4o-mini-worker', $dataWorker['model_used']);
+    }
 }

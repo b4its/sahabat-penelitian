@@ -23,6 +23,7 @@ class AiProvider extends Model
         'worker_model',
         'frontier_system_prompt',
         'worker_system_prompt',
+        'blueprint_prompts',
         'is_active',
         'description',
         'status',
@@ -31,6 +32,7 @@ class AiProvider extends Model
 
     protected $casts = [
         'models' => 'array',
+        'blueprint_prompts' => 'array',
         'is_active' => 'boolean',
         'last_tested_at' => 'datetime',
         'api_key' => 'encrypted',
@@ -190,5 +192,18 @@ PROMPT;
         return ! empty($this->worker_system_prompt)
             ? $this->worker_system_prompt
             : self::DEFAULT_WORKER_SYSTEM_PROMPT;
+    }
+
+    /**
+     * Get blueprint prompt for a specific flow, fallback to default.
+     */
+    public function getBlueprintPrompt(string $flowId, ?string $default = null): ?string
+    {
+        $custom = $this->blueprint_prompts[$flowId] ?? null;
+        if (! empty(trim((string) $custom))) {
+            return trim((string) $custom);
+        }
+
+        return $default;
     }
 }

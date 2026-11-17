@@ -688,6 +688,23 @@ class AiStudioController extends Controller
             ],
         ];
 
+        foreach ($transparencyMatrix as &$row) {
+            $defaultBlueprint = $row['prompt_blueprint'];
+            $row['default_blueprint'] = $defaultBlueprint;
+            if ($selectedProvider) {
+                $customBlueprint = $selectedProvider->getBlueprintPrompt($row['id']);
+                if ($customBlueprint !== null) {
+                    $row['prompt_blueprint'] = $customBlueprint;
+                    $row['is_customized'] = true;
+                } else {
+                    $row['is_customized'] = false;
+                }
+            } else {
+                $row['is_customized'] = false;
+            }
+        }
+        unset($row);
+
         return view('panel.ai-studio.personalize', [
             'providers' => $providers,
             'selectedProvider' => $selectedProvider,
@@ -743,6 +760,213 @@ class AiStudioController extends Controller
 
         return redirect()->route('panel.ai-studio.personalize', ['provider' => $provider->uuid])
             ->with('success', 'Personalisasi model untuk '.$provider->name.' berhasil diperbarui!');
+    }
+
+    /**
+     * Update or reset a workflow's blueprint prompt for a provider.
+     */
+    public function saveBlueprintPrompt(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'provider_uuid' => ['required', 'string', 'exists:ai_providers,uuid'],
+            'flow_id' => ['required', 'string', 'in:brainstorming,elaborate,grammar,citation,summarize'],
+            'prompt_blueprint' => ['nullable', 'string', 'max:5000'],
+            'action' => ['nullable', 'string', 'in:save,reset'],
+        ]);
+
+        $provider = AiProvider::where('uuid', $validated['provider_uuid'])->firstOrFail();
+        $flowId = $validated['flow_id'];
+        $action = $validated['action'] ?? 'save';
+
+        $defaults = $this->getDefaultBlueprintPrompts();
+        $defaultBlueprint = $defaults[$flowId]['blueprint'] ?? '';
+        $flowName = $defaults[$flowId]['name'] ?? ucfirst($flowId);
+
+        $blueprints = $provider->blueprint_prompts ?? [];
+
+        if ($action === 'reset') {
+            unset($blueprints[$flowId]);
+            $provider->blueprint_prompts = $blueprints;
+            $provider->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => "Blueprint prompt untuk '{$flowName}' berhasil direset ke standar sistem.",
+                'flow_id' => $flowId,
+                'flow_name' => $flowName,
+                'prompt_blueprint' => $defaultBlueprint,
+                'is_customized' => false,
+            ]);
+        }
+
+        $newBlueprint = trim((string) ($validated['prompt_blueprint'] ?? ''));
+        if (empty($newBlueprint)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Blueprint prompt tidak boleh kosong.',
+            ], 422);
+        }
+
+        $blueprints[$flowId] = $newBlueprint;
+        $provider->blueprint_prompts = $blueprints;
+        $provider->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => "Blueprint prompt untuk '{$flowName}' berhasil diperbarui.",
+            'flow_id' => $flowId,
+            'flow_name' => $flowName,
+            'prompt_blueprint' => $newBlueprint,
+            'is_customized' => true,
+        ]);
+    }
+
+    /**
+     * Test a workflow's blueprint prompt dynamically using Frontier or Worker model based on role.
+     */
+    public function testBlueprintPrompt(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'provider_uuid' => ['required', 'string', 'exists:ai_providers,uuid'],
+            'flow_id' => ['required', 'string', 'in:brainstorming,elaborate,grammar,citation,summarize'],
+            'prompt_blueprint' => ['nullable', 'string', 'max:5000'],
+            'input_payload' => ['required', 'string', 'max:3000'],
+            'override_model' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $provider = AiProvider::where('uuid', $validated['provider_uuid'])->firstOrFail();
+        $flowId = $validated['flow_id'];
+        $inputPayload = trim($validated['input_payload']);
+
+        $defaults = $this->getDefaultBlueprintPrompts();
+        $flowMeta = $defaults[$flowId] ?? null;
+        if (! $flowMeta) {
+            return response()->json(['success' => false, 'message' => 'Alur tidak valid.'], 404);
+        }
+
+        $isFrontier = ($flowMeta['role_type'] === 'frontier');
+        $roleType = $isFrontier ? 'frontier' : 'worker';
+        $jobRole = $isFrontier ? 'Frontier Model' : 'Worker Model';
+
+        // Choose model: override > provider configured > default fallback
+        $modelToUse = $validated['override_model'] ?? ($isFrontier ? $provider->active_frontier_model : $provider->active_worker_model);
+        if (empty($modelToUse)) {
+            $modelToUse = $provider->default_model ?: ($provider->models[0] ?? 'default-model');
+        }
+
+        $systemPrompt = $isFrontier ? $provider->active_frontier_system_prompt : $provider->active_worker_system_prompt;
+
+        // Blueprint template to use
+        $blueprintToUse = trim((string) ($validated['prompt_blueprint'] ?? ''));
+        if (empty($blueprintToUse)) {
+            $blueprintToUse = $provider->getBlueprintPrompt($flowId, $flowMeta['blueprint']);
+        }
+
+        // Compile prompt template with input payload
+        $compiledPrompt = $this->compileBlueprintPrompt($blueprintToUse, $inputPayload, $flowId);
+
+        $startTime = microtime(true);
+        $response = $this->aiStudioService->chat(
+            $provider,
+            $modelToUse,
+            [['role' => 'user', 'content' => $compiledPrompt]],
+            $systemPrompt
+        );
+        $latencyMs = (int) round((microtime(true) - $startTime) * 1000);
+
+        $content = trim((string) ($response['content'] ?? ''));
+        $formattedContent = Str::markdown($content);
+
+        return response()->json([
+            'success' => true,
+            'flow_id' => $flowId,
+            'flow_name' => $flowMeta['name'],
+            'role_type' => $roleType,
+            'job_role' => $jobRole,
+            'role' => $jobRole,
+            'model_used' => $modelToUse,
+            'provider_name' => $provider->name,
+            'input_payload' => $inputPayload,
+            'compiled_prompt' => $compiledPrompt,
+            'content' => $content,
+            'output' => $content,
+            'formatted_content' => $formattedContent,
+            'formatted_output' => $formattedContent,
+            'tokens_used' => $response['tokens_used'] ?? 150,
+            'usage' => $response['usage'] ?? ['total_tokens' => $response['tokens_used'] ?? 150],
+            'latency_ms' => $latencyMs,
+            'executed_at' => now()->format('H:i:s'),
+        ]);
+    }
+
+    /**
+     * Default blueprint prompt definitions for transparency matrix flows.
+     */
+    public function getDefaultBlueprintPrompts(): array
+    {
+        return [
+            'brainstorming' => [
+                'name' => 'Brainstorming Ide & Kerangka Bab',
+                'role_type' => 'frontier',
+                'blueprint' => "Sebagai konsultan metodologi penelitian ilmiah senior, rancang kerangka naskah komprehensif untuk topik: '{{topic}}'. Uraikan: (1) Latar belakang empiris dan research gap, (2) Pertanyaan penelitian utama, (3) Hipotesis teoritis teruji, (4) Pendekatan metodologi valid beserta pencegahan bias.",
+                'sample_input' => 'Kembangkan kerangka bab 1 untuk penelitian pengaruh komputasi kuantum terhadap keamanan kriptografi pasca-kuantum.',
+            ],
+            'elaborate' => [
+                'name' => 'Elaborasi Argumen & Pembahasan',
+                'role_type' => 'frontier',
+                'blueprint' => "Perdalam dan elaborasi argumentasi ilmiah pada naskah berikut: '{{selection}}'. Hubungkan proposisi dengan kerangka konseptual yang relevan, perjelas logika deduktif/induktif antar paragraf, diskusikan bukti penguat empiris, dan sertakan analisis counter-arguments.",
+                'sample_input' => 'Implementasi model agen cerdas berbasis LLM secara signifikan menekan waktu pembuatan draf awal naskah ilmiah.',
+            ],
+            'grammar' => [
+                'name' => 'Koreksi Ejaan & PUEBI / Gramatika',
+                'role_type' => 'worker',
+                'blueprint' => "Periksa dan koreksi teks masukan berikut secara deterministik sesuai standar PUEBI dan KBBI Edisi VI: '{{text}}'. Perbaiki kata non-baku, tipo, kesalahan partikel/tanda hubung, dan tanda baca. Kembalikan langsung teks yang sudah dibetulkan tanpa kalimat pembuka atau penutup.",
+                'sample_input' => 'analisa ini membuktikan sistim yang di kembangkan sangat efektip dan meminimalisir jadual terlambat.',
+            ],
+            'citation' => [
+                'name' => 'Format Sitasi & Daftar Pustaka',
+                'role_type' => 'worker',
+                'blueprint' => "Format data referensi berikut menjadi entri sitasi akademik baku standar {{style: APA 7th|IEEE}}: '{{reference_data}}'. Tata urutan nama belakang penulis, inisial, tahun, judul miring, nama terbitan berkala, volume, nomor, halaman, dan identifikasi DOI secara konsisten.",
+                'sample_input' => 'John Doe and Jane Smith 2024 AI in Research Journal of Science vol 12 issue 3 pp 45-60 doi:10.1234/js.2024.01',
+            ],
+            'summarize' => [
+                'name' => 'Ringkasan Eksekutif & Parafrase Cepat',
+                'role_type' => 'worker',
+                'blueprint' => "Ringkas teks berikut menjadi intisari eksekutif dalam {{sentence_count}} kalimat lugas bergaya formal: '{{context}}'. Ambil poin esensial, fakta angka, dan kesimpulan utama tanpa menambahkan spekulasi baru.",
+                'sample_input' => 'Penelitian ini melibatkan 500 responden selama periode enam bulan dari Januari hingga Juni 2026...',
+            ],
+        ];
+    }
+
+    /**
+     * Compile blueprint prompt template with user test payload.
+     */
+    public function compileBlueprintPrompt(string $blueprint, string $inputPayload, string $flowId): string
+    {
+        $placeholders = [
+            '{{topic}}' => $inputPayload,
+            '{{selection}}' => $inputPayload,
+            '{{text}}' => $inputPayload,
+            '{{reference_data}}' => $inputPayload,
+            '{{context}}' => $inputPayload,
+            '{{sentence_count}}' => '3',
+            '{{style: APA 7th|IEEE}}' => 'APA 7th',
+        ];
+
+        $replaced = false;
+        $compiled = $blueprint;
+        foreach ($placeholders as $placeholder => $value) {
+            if (str_contains($compiled, $placeholder)) {
+                $compiled = str_replace($placeholder, $value, $compiled);
+                $replaced = true;
+            }
+        }
+
+        if (! $replaced) {
+            $compiled .= "\n\nKonteks Masukan:\n".$inputPayload;
+        }
+
+        return $compiled;
     }
 
     /**

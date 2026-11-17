@@ -39,6 +39,8 @@ Route::prefix('panel')->name('panel.')->group(function () {
     Route::get('/ai-studio/chat', [AiStudioController::class, 'chatView'])->name('ai-studio.chat');
     Route::get('/ai-studio/personalize', [AiStudioController::class, 'personalize'])->name('ai-studio.personalize');
     Route::post('/ai-studio/personalize', [AiStudioController::class, 'savePersonalize'])->name('ai-studio.personalize.save');
+    Route::post('/ai-studio/personalize/blueprint/save', [AiStudioController::class, 'saveBlueprintPrompt'])->name('ai-studio.personalize.blueprint.save');
+    Route::post('/ai-studio/personalize/blueprint/test', [AiStudioController::class, 'testBlueprintPrompt'])->name('ai-studio.personalize.blueprint.test');
     Route::get('/ai-studio/providers/list', [AiStudioController::class, 'getProvidersJson'])->name('ai-studio.providers.list');
     Route::get('/ai-studio/providers/all-uuids', [AiStudioController::class, 'allProviderUuids'])->name('ai-studio.providers.all-uuids');
     Route::get('/ai-studio/providers/{uuid}/models', [AiStudioController::class, 'getProviderModels'])->name('ai-studio.providers.models');
