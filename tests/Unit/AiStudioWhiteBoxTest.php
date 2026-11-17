@@ -670,4 +670,151 @@ class AiStudioWhiteBoxTest extends TestCase
         $this->assertEquals('gpt-custom-v2', $provider->worker_model);
         $this->assertEquals('connected', $provider->status);
     }
+
+    /**
+     * White-box WB24: executeLiveChat sends stream=false in payload and parses standard OpenAI completion.
+     */
+    public function test_white_box_execute_live_chat_sends_stream_false_and_parses_json(): void
+    {
+        Http::fake([
+            'http://mock-ai.local/v1/chat/completions' => function (\Illuminate\Http\Client\Request $request) {
+                $payload = $request->data();
+                $this->assertArrayHasKey('stream', $payload);
+                $this->assertFalse($payload['stream']);
+                $this->assertEquals('test-model-v1', $payload['model']);
+
+                return Http::response([
+                    'id' => 'chatcmpl-test-123',
+                    'choices' => [
+                        [
+                            'message' => [
+                                'role' => 'assistant',
+                                'content' => 'Halo! Ini respon simulasi live OpenAI.',
+                            ],
+                        ],
+                    ],
+                    'usage' => [
+                        'total_tokens' => 312,
+                    ],
+                ], 200);
+            },
+        ]);
+
+        $provider = new AiProvider([
+            'name' => 'OpenAI Mock Provider',
+            'provider' => 'openai',
+            'base_url' => 'http://mock-ai.local/v1',
+            'api_key' => 'live-key-xyz',
+        ]);
+
+        $result = $this->aiStudioService->executeLiveChat(
+            $provider,
+            'test-model-v1',
+            [['role' => 'user', 'content' => 'halo']],
+            null
+        );
+
+        $this->assertNotNull($result);
+        $this->assertEquals('Halo! Ini respon simulasi live OpenAI.', $result['content']);
+        $this->assertEquals(312, $result['tokens']);
+    }
+
+    /**
+     * White-box WB25: executeLiveChat strips trailing 'data: [DONE]' sent by routers like 9Router.
+     */
+    public function test_white_box_execute_live_chat_parses_trailing_data_done(): void
+    {
+        $rawWithDone = '{"id":"9r-123","choices":[{"message":{"content":"\n\nHai! Respon dari 9router dengan trailing DONE."}}],"usage":{"total_tokens":555}}data: [DONE]';
+
+        Http::fake([
+            'http://localhost:20128/v1/chat/completions' => Http::response($rawWithDone, 200, [
+                'Content-Type' => 'text/event-stream',
+            ]),
+        ]);
+
+        $provider = new AiProvider([
+            'name' => '9Router Live',
+            'provider' => 'custom',
+            'base_url' => 'http://localhost:20128/v1',
+            'api_key' => 'live-9router-secret',
+        ]);
+
+        $result = $this->aiStudioService->executeLiveChat(
+            $provider,
+            'hk/agnes-2.5-flash',
+            [['role' => 'user', 'content' => 'hai']],
+            null
+        );
+
+        $this->assertNotNull($result);
+        $this->assertEquals('Hai! Respon dari 9router dengan trailing DONE.', $result['content']);
+        $this->assertEquals(555, $result['tokens']);
+    }
+
+    /**
+     * White-box WB26: executeLiveChat parses multi-line SSE chunks when returned as event-stream.
+     */
+    public function test_white_box_execute_live_chat_parses_sse_stream_chunks(): void
+    {
+        $sseBody = "data: {\"choices\":[{\"delta\":{\"content\":\"Metodologi \"}}]}\n\n"
+                 ."data: {\"choices\":[{\"delta\":{\"content\":\"penelitian \"}}]}\n\n"
+                 ."data: {\"choices\":[{\"delta\":{\"content\":\"kuantitatif.\"}}]}\n\n"
+                 ."data: [DONE]\n\n";
+
+        Http::fake([
+            'http://stream-proxy.local/v1/chat/completions' => Http::response($sseBody, 200, [
+                'Content-Type' => 'text/event-stream',
+            ]),
+        ]);
+
+        $provider = new AiProvider([
+            'name' => 'Stream Proxy',
+            'provider' => 'custom',
+            'base_url' => 'http://stream-proxy.local/v1',
+            'api_key' => 'live-stream-key',
+        ]);
+
+        $result = $this->aiStudioService->executeLiveChat(
+            $provider,
+            'stream-model',
+            [['role' => 'user', 'content' => 'jelaskan metodologi']],
+            null
+        );
+
+        $this->assertNotNull($result);
+        $this->assertEquals('Metodologi penelitian kuantitatif.', $result['content']);
+    }
+
+    /**
+     * White-box WB27: chat() gracefully falls back to academic simulator if live provider returns empty content.
+     */
+    public function test_white_box_chat_falls_back_when_live_response_has_empty_content(): void
+    {
+        // Returns 200 OK with empty content
+        Http::fake([
+            'http://empty-reply.local/v1/chat/completions' => Http::response([
+                'choices' => [
+                    ['message' => ['content' => '   ']],
+                ],
+            ], 200),
+        ]);
+
+        $provider = new AiProvider([
+            'name' => 'Empty Reply Provider',
+            'provider' => 'custom',
+            'base_url' => 'http://empty-reply.local/v1',
+            'api_key' => 'live-test-key-empty',
+        ]);
+
+        $result = $this->aiStudioService->chat(
+            $provider,
+            'model-empty',
+            [['role' => 'user', 'content' => 'Bantu buat abstrak penelitian']]
+        );
+
+        $this->assertTrue($result['success']);
+        // Content must NOT be empty string!
+        $this->assertNotEmpty($result['content']);
+        $this->assertGreaterThan(20, strlen($result['content']));
+    }
 }

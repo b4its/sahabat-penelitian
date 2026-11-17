@@ -435,11 +435,16 @@ class AiStudioController extends Controller
             $validated['system_prompt'] ?? $session->system_prompt
         );
 
+        $replyContent = trim((string) ($response['content'] ?? ''));
+        if ($replyContent === '') {
+            $replyContent = "Mohon maaf, model {$validated['model']} tidak memberikan respon teks. Silakan coba kembali atau pilih model lain.";
+        }
+
         // Store assistant reply
         $assistantMsg = AiChatMessage::create([
             'session_id' => $session->id,
             'role' => 'assistant',
-            'content' => $response['content'],
+            'content' => $replyContent,
             'provider_name' => $provider->name,
             'model_used' => $validated['model'],
             'tokens_used' => $response['tokens_used'] ?? null,

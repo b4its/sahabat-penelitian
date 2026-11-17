@@ -1031,4 +1031,94 @@ class AiStudioBlackBoxTest extends TestCase
         $this->assertEquals('http://localhost:20128/v1', $provider->base_url);
         $this->assertEquals('connected', $provider->status);
     }
+
+    /**
+     * Black-box BB33: Chat completion with OpenAI-compatible router returning SSE/DONE yields non-empty response.
+     */
+    public function test_black_box_chat_completion_with_sse_router_returns_non_empty_response(): void
+    {
+        $rawWithDone = '{"id":"router-abc","choices":[{"message":{"content":"\n\nHalo! Ada yang bisa saya bantu terkait riset Anda?"}}],"usage":{"total_tokens":420}}data: [DONE]';
+
+        Http::fake([
+            'http://router.local/v1/chat/completions' => Http::response($rawWithDone, 200, [
+                'Content-Type' => 'text/event-stream',
+            ]),
+        ]);
+
+        $provider = AiProvider::create([
+            'name' => 'Router Test Provider '.uniqid(),
+            'provider' => 'custom',
+            'base_url' => 'http://router.local/v1',
+            'api_key' => 'live-test-router-key',
+            'models' => ['custom-reasoner-v1'],
+            'default_model' => 'custom-reasoner-v1',
+            'is_active' => true,
+        ]);
+
+        $payload = [
+            'provider_uuid' => $provider->uuid,
+            'model' => 'custom-reasoner-v1',
+            'message' => 'halo',
+        ];
+
+        $response = $this->postJson('/panel/ai-studio/chat/send', $payload);
+        $response->assertStatus(200);
+        $response->assertJson([
+            'success' => true,
+        ]);
+
+        $data = $response->json();
+        $this->assertNotEmpty($data['assistant_message']['content']);
+        $this->assertEquals('Halo! Ada yang bisa saya bantu terkait riset Anda?', $data['assistant_message']['content']);
+        $this->assertNotEmpty($data['assistant_message']['formatted_content']);
+
+        // Verify stored in DB
+        $storedMsg = AiChatMessage::where('role', 'assistant')->latest('id')->first();
+        $this->assertNotNull($storedMsg);
+        $this->assertEquals('Halo! Ada yang bisa saya bantu terkait riset Anda?', $storedMsg->content);
+        $this->assertNotEquals('', $storedMsg->content);
+    }
+
+    /**
+     * Black-box BB34: Chat message never saves empty assistant response if live response is blank.
+     */
+    public function test_black_box_chat_message_never_saves_empty_assistant_response(): void
+    {
+        // Provider returns blank content
+        Http::fake([
+            'http://blank-reply.local/v1/chat/completions' => Http::response([
+                'choices' => [
+                    ['message' => ['content' => '']],
+                ],
+            ], 200),
+        ]);
+
+        $provider = AiProvider::create([
+            'name' => 'Blank Live Provider '.uniqid(),
+            'provider' => 'custom',
+            'base_url' => 'http://blank-reply.local/v1',
+            'api_key' => 'live-test-blank-key',
+            'models' => ['model-silent'],
+            'default_model' => 'model-silent',
+            'is_active' => true,
+        ]);
+
+        $payload = [
+            'provider_uuid' => $provider->uuid,
+            'model' => 'model-silent',
+            'message' => 'Tolong buatkan hipotesis penelitian',
+        ];
+
+        $response = $this->postJson('/panel/ai-studio/chat/send', $payload);
+        $response->assertStatus(200);
+
+        $data = $response->json();
+        $this->assertTrue($data['success']);
+        $this->assertNotEmpty($data['assistant_message']['content']);
+
+        // Verify database assistant record is non-empty
+        $lastAssistantMsg = AiChatMessage::where('role', 'assistant')->latest('id')->first();
+        $this->assertNotNull($lastAssistantMsg);
+        $this->assertNotEmpty($lastAssistantMsg->content);
+    }
 }

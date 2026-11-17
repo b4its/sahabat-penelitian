@@ -476,16 +476,17 @@ class AiStudioService
 
         $apiKey = (string) $provider->api_key;
         $baseUrl = rtrim((string) $provider->base_url, '/');
-        $isDemoKey = str_contains($apiKey, 'demo') || str_contains($apiKey, 'test') || app()->environment('testing') || empty($apiKey);
+        $isLiveTest = str_starts_with($apiKey, 'live-') || str_contains($apiKey, 'live-test');
+        $isDemoKey = ! $isLiveTest && (str_contains($apiKey, 'demo') || str_contains($apiKey, 'test') || app()->environment('testing') || empty($apiKey));
 
         // Attempt live API request when not in test/demo mode and key exists
         if (! $isDemoKey && ! empty($baseUrl)) {
             try {
                 $liveResponse = $this->executeLiveChat($provider, $cleanModel, $messages, $systemPrompt);
-                if ($liveResponse !== null) {
+                if ($liveResponse !== null && ! empty(trim((string) ($liveResponse['content'] ?? '')))) {
                     return [
                         'success' => true,
-                        'content' => $liveResponse['content'],
+                        'content' => trim((string) $liveResponse['content']),
                         'provider' => $provider->name,
                         'model' => $cleanModel,
                         'tokens_used' => $liveResponse['tokens'] ?? 245,
@@ -511,7 +512,7 @@ class AiStudioService
     /**
      * Execute live chat request to actual provider API.
      */
-    protected function executeLiveChat(
+    public function executeLiveChat(
         AiProvider $provider,
         string $model,
         array $messages,
@@ -536,29 +537,81 @@ class AiStudioService
                 ];
             }
 
-            $req = ! empty($apiKey) ? $client->withToken($apiKey) : $client;
-            $response = $req->post("{$effectiveUrl}/chat/completions", [
+            $payload = [
                 'model' => $model,
                 'messages' => $formattedMessages,
                 'temperature' => 0.7,
-            ]);
+                'stream' => false,
+            ];
+
+            $req = ! empty($apiKey) ? $client->withToken($apiKey) : $client;
+            $response = $req->post("{$effectiveUrl}/chat/completions", $payload);
 
             if ($response->status() === 404 && $effectiveUrl === $baseUrl) {
                 // Try fallback to /v1
                 $fallbackUrl = "{$baseUrl}/v1";
-                $response = $req->post("{$fallbackUrl}/chat/completions", [
-                    'model' => $model,
-                    'messages' => $formattedMessages,
-                    'temperature' => 0.7,
-                ]);
+                $response = $req->post("{$fallbackUrl}/chat/completions", $payload);
             }
 
             if ($response->successful()) {
-                $data = $response->json();
-                $content = $data['choices'][0]['message']['content'] ?? '';
-                $tokens = $data['usage']['total_tokens'] ?? 150;
+                $content = '';
+                $tokens = 150;
+                $rawBody = trim($response->body());
 
-                return ['content' => $content, 'tokens' => $tokens];
+                // 1. Try direct JSON parsing
+                $data = $response->json();
+
+                // 2. If null, strip trailing SSE markers like 'data: [DONE]' if present and retry
+                if ($data === null && str_contains($rawBody, 'data: [DONE]')) {
+                    $cleanedBody = trim(str_replace('data: [DONE]', '', $rawBody));
+                    $data = json_decode($cleanedBody, true);
+                }
+
+                // 3. Extract content and tokens from standard OpenAI response structure
+                if (is_array($data)) {
+                    $choice = $data['choices'][0] ?? null;
+                    if (is_array($choice)) {
+                        $choiceMsg = $choice['message']['content'] ?? $choice['delta']['content'] ?? $choice['text'] ?? null;
+                        if (is_array($choiceMsg)) {
+                            $choiceMsg = implode('', array_column($choiceMsg, 'text') ?: $choiceMsg);
+                        }
+                        if (is_string($choiceMsg)) {
+                            $content = trim($choiceMsg);
+                        }
+                    }
+                    if (isset($data['usage']['total_tokens'])) {
+                        $tokens = (int) $data['usage']['total_tokens'];
+                    }
+                }
+
+                // 4. Fallback: Parse SSE lines if returned as stream chunks
+                if (empty($content) && (str_contains($rawBody, 'data:') || str_contains($response->header('content-type', ''), 'text/event-stream'))) {
+                    $lines = explode("\n", $rawBody);
+                    $accumulated = '';
+                    foreach ($lines as $line) {
+                        $line = trim($line);
+                        if (str_starts_with($line, 'data:')) {
+                            $ssePayload = trim(substr($line, 5));
+                            if ($ssePayload === '' || $ssePayload === '[DONE]') {
+                                continue;
+                            }
+                            $chunk = json_decode($ssePayload, true);
+                            if (is_array($chunk)) {
+                                $chunkText = $chunk['choices'][0]['delta']['content'] ?? $chunk['choices'][0]['message']['content'] ?? $chunk['choices'][0]['text'] ?? '';
+                                if (is_string($chunkText)) {
+                                    $accumulated .= $chunkText;
+                                }
+                            }
+                        }
+                    }
+                    if (! empty(trim($accumulated))) {
+                        $content = trim($accumulated);
+                    }
+                }
+
+                if (! empty($content)) {
+                    return ['content' => $content, 'tokens' => $tokens];
+                }
             }
         }
 
@@ -583,9 +636,11 @@ class AiStudioService
 
             if ($response->successful()) {
                 $data = $response->json();
-                $content = $data['message']['content'] ?? '';
+                $content = trim((string) ($data['message']['content'] ?? ''));
 
-                return ['content' => $content, 'tokens' => 200];
+                if (! empty($content)) {
+                    return ['content' => $content, 'tokens' => 200];
+                }
             }
         }
 
@@ -611,10 +666,12 @@ class AiStudioService
 
             if ($response->successful()) {
                 $data = $response->json();
-                $content = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
-                $tokens = $data['usageMetadata']['totalTokenCount'] ?? 200;
+                $content = trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+                $tokens = (int) ($data['usageMetadata']['totalTokenCount'] ?? 200);
 
-                return ['content' => $content, 'tokens' => $tokens];
+                if (! empty($content)) {
+                    return ['content' => $content, 'tokens' => $tokens];
+                }
             }
         }
 
@@ -635,6 +692,7 @@ class AiStudioService
                 'model' => $model,
                 'max_tokens' => 2048,
                 'messages' => $anthropicMessages,
+                'stream' => false,
             ];
             if (! empty($systemPrompt)) {
                 $payload['system'] = $systemPrompt;
@@ -648,10 +706,12 @@ class AiStudioService
 
             if ($response->successful()) {
                 $data = $response->json();
-                $content = $data['content'][0]['text'] ?? '';
-                $tokens = ($data['usage']['input_tokens'] ?? 100) + ($data['usage']['output_tokens'] ?? 100);
+                $content = trim((string) ($data['content'][0]['text'] ?? ''));
+                $tokens = (int) (($data['usage']['input_tokens'] ?? 100) + ($data['usage']['output_tokens'] ?? 100));
 
-                return ['content' => $content, 'tokens' => $tokens];
+                if (! empty($content)) {
+                    return ['content' => $content, 'tokens' => $tokens];
+                }
             }
         }
 
