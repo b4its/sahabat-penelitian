@@ -140,6 +140,177 @@ class AiStudioService
     }
 
     /**
+     * Resolve effective base URL, ensuring OpenAI-compatible endpoints include /v1 if path is omitted.
+     */
+    public function getEffectiveBaseUrl(?string $baseUrl, string $driver = 'custom'): string
+    {
+        $cleanUrl = rtrim(trim((string) $baseUrl), '/');
+        if (empty($cleanUrl)) {
+            return '';
+        }
+
+        if (in_array($driver, ['openai', 'groq', 'openrouter', 'custom'], true)) {
+            $parsed = parse_url($cleanUrl);
+            $path = $parsed['path'] ?? '';
+            if (empty($path) || $path === '/') {
+                return $cleanUrl.'/v1';
+            }
+        }
+
+        return $cleanUrl;
+    }
+
+    /**
+     * Fetch available models live from provider endpoint.
+     *
+     * @return array{success: bool, models: array<int, string>, default_model: ?string, effective_base_url: ?string, message: string}
+     */
+    public function fetchModels(string $driver, ?string $baseUrl, ?string $apiKey = null): array
+    {
+        $cleanUrl = rtrim(trim((string) $baseUrl), '/');
+        $apiKey = trim((string) $apiKey);
+
+        if (empty($cleanUrl)) {
+            $presets = $this->getProviderPresets();
+            $presetModels = $presets[$driver]['default_models'] ?? [];
+
+            return [
+                'success' => ! empty($presetModels),
+                'models' => $presetModels,
+                'default_model' => $presetModels[0] ?? null,
+                'effective_base_url' => null,
+                'message' => ! empty($presetModels) ? 'Menggunakan daftar model bawaan preset.' : 'Base URL tidak boleh kosong.',
+            ];
+        }
+
+        try {
+            $client = Http::timeout(5);
+
+            if ($driver === 'gemini') {
+                $response = $client->get("{$cleanUrl}/models", ['key' => $apiKey]);
+                if ($response->successful()) {
+                    $data = $response->json();
+                    $models = array_values(array_filter(array_map(
+                        fn ($m) => str_replace('models/', '', $m['name'] ?? ''),
+                        $data['models'] ?? []
+                    )));
+
+                    return [
+                        'success' => true,
+                        'models' => $models,
+                        'default_model' => $models[0] ?? null,
+                        'effective_base_url' => $cleanUrl,
+                        'message' => count($models).' model berhasil dideteksi dari Google Gemini.',
+                    ];
+                }
+            } elseif ($driver === 'anthropic') {
+                $response = $client->withHeaders([
+                    'x-api-key' => $apiKey,
+                    'anthropic-version' => '2023-06-01',
+                ])->get("{$cleanUrl}/models");
+
+                if ($response->successful()) {
+                    $data = $response->json();
+                    $models = array_values(array_filter(array_column($data['data'] ?? [], 'id')));
+
+                    return [
+                        'success' => true,
+                        'models' => $models,
+                        'default_model' => $models[0] ?? null,
+                        'effective_base_url' => $cleanUrl,
+                        'message' => count($models).' model berhasil dideteksi dari Anthropic Claude.',
+                    ];
+                }
+            } elseif ($driver === 'ollama') {
+                // Try Ollama native /api/tags first
+                $response = $client->get("{$cleanUrl}/api/tags");
+                if ($response->successful()) {
+                    $data = $response->json();
+                    $models = array_values(array_filter(array_column($data['models'] ?? [], 'name')));
+
+                    return [
+                        'success' => true,
+                        'models' => $models,
+                        'default_model' => $models[0] ?? null,
+                        'effective_base_url' => $cleanUrl,
+                        'message' => count($models).' model berhasil dideteksi dari Ollama.',
+                    ];
+                }
+
+                // If native Ollama failed, try OpenAI compatibility endpoint /v1/models
+                $v1Url = str_ends_with($cleanUrl, '/v1') ? $cleanUrl : "{$cleanUrl}/v1";
+                $response = $client->withToken($apiKey)->get("{$v1Url}/models");
+                if ($response->successful()) {
+                    $data = $response->json();
+                    $models = array_values(array_filter(array_column($data['data'] ?? [], 'id')));
+
+                    return [
+                        'success' => true,
+                        'models' => $models,
+                        'default_model' => $models[0] ?? null,
+                        'effective_base_url' => $v1Url,
+                        'message' => count($models).' model berhasil dideteksi via endpoint OpenAI-compatible.',
+                    ];
+                }
+            } else {
+                // OpenAI / Custom / Groq / OpenRouter
+                $candidates = [];
+                if (str_ends_with($cleanUrl, '/v1')) {
+                    $candidates[] = ['endpoint' => "{$cleanUrl}/models", 'base' => $cleanUrl];
+                } else {
+                    $parsed = parse_url($cleanUrl);
+                    $path = $parsed['path'] ?? '';
+                    if (empty($path) || $path === '/') {
+                        $candidates[] = ['endpoint' => "{$cleanUrl}/v1/models", 'base' => "{$cleanUrl}/v1"];
+                    }
+                    $candidates[] = ['endpoint' => "{$cleanUrl}/models", 'base' => $cleanUrl];
+                }
+
+                foreach ($candidates as $cand) {
+                    $req = ! empty($apiKey) ? $client->withToken($apiKey) : $client;
+                    $response = $req->get($cand['endpoint']);
+                    if ($response->successful()) {
+                        $data = $response->json();
+                        $models = array_values(array_filter(array_column($data['data'] ?? [], 'id')));
+                        if (! empty($models)) {
+                            return [
+                                'success' => true,
+                                'models' => $models,
+                                'default_model' => $models[0] ?? null,
+                                'effective_base_url' => $cand['base'],
+                                'message' => count($models).' model berhasil dideteksi secara otomatis dari server.',
+                            ];
+                        }
+                    }
+                }
+            }
+
+            // Fallback to presets if live endpoint query did not yield models
+            $presets = $this->getProviderPresets();
+            $presetModels = $presets[$driver]['default_models'] ?? [];
+
+            return [
+                'success' => false,
+                'models' => $presetModels,
+                'default_model' => $presetModels[0] ?? null,
+                'effective_base_url' => $cleanUrl,
+                'message' => 'Gagal membaca model otomatis dari endpoint (status tidak sukses).'.(! empty($presetModels) ? ' Menampilkan model rekomendasi preset.' : ''),
+            ];
+        } catch (Throwable $e) {
+            $presets = $this->getProviderPresets();
+            $presetModels = $presets[$driver]['default_models'] ?? [];
+
+            return [
+                'success' => false,
+                'models' => $presetModels,
+                'default_model' => $presetModels[0] ?? null,
+                'effective_base_url' => $cleanUrl,
+                'message' => 'Koneksi ke endpoint gagal: '.Str::limit($e->getMessage(), 100),
+            ];
+        }
+    }
+
+    /**
      * Test connection to the AI Provider.
      */
     public function testConnection(AiProvider $provider): array
@@ -150,7 +321,7 @@ class AiStudioService
         $driver = $provider->provider;
 
         // In test mode or when key is dummy/demo
-        $isDemoKey = str_contains($apiKey, 'demo') || str_contains($apiKey, 'test') || app()->environment('testing');
+        $isDemoKey = str_contains($apiKey, 'demo') || str_contains($apiKey, 'test') || (app()->environment('testing') && ! Http::isFaking() && ! str_contains((string) $provider->base_url, 'localhost') && ! str_contains((string) $provider->base_url, '127.0.0.1'));
 
         if ($isDemoKey) {
             $provider->update([
@@ -166,32 +337,95 @@ class AiStudioService
         }
 
         try {
-            $client = Http::timeout(4);
+            $client = Http::timeout(5);
+            $normalizedWorkingBaseUrl = $baseUrl;
 
-            $response = match ($driver) {
-                'gemini' => $client->get("{$baseUrl}/models", [
-                    'key' => $apiKey,
-                ]),
-                'ollama' => $client->get("{$baseUrl}/api/tags"),
-                'anthropic' => $client->withHeaders([
+            if ($driver === 'gemini') {
+                $response = $client->get("{$baseUrl}/models", ['key' => $apiKey]);
+            } elseif ($driver === 'ollama') {
+                $response = $client->get("{$baseUrl}/api/tags");
+                if ($response->status() === 404) {
+                    $v1Url = str_ends_with($baseUrl, '/v1') ? $baseUrl : "{$baseUrl}/v1";
+                    $response = $client->withToken($apiKey)->get("{$v1Url}/models");
+                    if ($response->successful()) {
+                        $normalizedWorkingBaseUrl = $v1Url;
+                    }
+                }
+            } elseif ($driver === 'anthropic') {
+                $response = $client->withHeaders([
                     'x-api-key' => $apiKey,
                     'anthropic-version' => '2023-06-01',
-                ])->get("{$baseUrl}/models"),
-                default => $client->withToken($apiKey)->get("{$baseUrl}/models"),
-            };
+                ])->get("{$baseUrl}/models");
+            } else {
+                // OpenAI / Custom / Groq / OpenRouter
+                $effectiveUrl = $this->getEffectiveBaseUrl($baseUrl, $driver);
+                $req = ! empty($apiKey) ? $client->withToken($apiKey) : $client;
+                $response = $req->get("{$effectiveUrl}/models");
+
+                if ($response->successful()) {
+                    $normalizedWorkingBaseUrl = $effectiveUrl;
+                } elseif ($effectiveUrl !== $baseUrl) {
+                    // Fallback to raw baseUrl
+                    $fallbackRes = $req->get("{$baseUrl}/models");
+                    if ($fallbackRes->successful()) {
+                        $response = $fallbackRes;
+                        $normalizedWorkingBaseUrl = $baseUrl;
+                    }
+                }
+            }
 
             $latencyMs = (int) round((microtime(true) - $startTime) * 1000);
 
             if ($response->successful()) {
-                $provider->update([
+                // Extract models automatically
+                $data = $response->json();
+                $extractedModels = [];
+
+                if (isset($data['data']) && is_array($data['data'])) {
+                    $extractedModels = array_values(array_filter(array_column($data['data'], 'id')));
+                } elseif (isset($data['models']) && is_array($data['models'])) {
+                    if ($driver === 'gemini') {
+                        $extractedModels = array_values(array_filter(array_map(
+                            fn ($m) => str_replace('models/', '', $m['name'] ?? ''),
+                            $data['models']
+                        )));
+                    } else {
+                        $extractedModels = array_values(array_filter(array_column($data['models'], 'name')));
+                    }
+                }
+
+                $updateData = [
                     'status' => 'connected',
                     'last_tested_at' => now(),
-                ]);
+                ];
+
+                if (! empty($normalizedWorkingBaseUrl) && $normalizedWorkingBaseUrl !== $provider->base_url) {
+                    $updateData['base_url'] = $normalizedWorkingBaseUrl;
+                }
+
+                if (! empty($extractedModels) && empty($provider->models)) {
+                    $updateData['models'] = $extractedModels;
+                    if (empty($provider->default_model)) {
+                        $updateData['default_model'] = $extractedModels[0];
+                    }
+                    if (empty($provider->frontier_model)) {
+                        $updateData['frontier_model'] = $extractedModels[0];
+                    }
+                    if (empty($provider->worker_model)) {
+                        $updateData['worker_model'] = $extractedModels[1] ?? $extractedModels[0];
+                    }
+                }
+
+                $provider->update($updateData);
+
+                $detectedMsg = ! empty($extractedModels) ? ' ('.count($extractedModels).' model otomatis terdeteksi)' : '';
 
                 return [
                     'success' => true,
-                    'message' => "Koneksi berhasil terhubung ke {$provider->name} ({$latencyMs} ms).",
+                    'message' => "Koneksi berhasil terhubung ke {$provider->name} ({$latencyMs} ms){$detectedMsg}.",
                     'latency_ms' => $latencyMs,
+                    'models_count' => count($extractedModels),
+                    'models' => $extractedModels,
                 ];
             }
 
@@ -290,6 +524,7 @@ class AiStudioService
 
         // OpenAI / Groq / OpenRouter / Custom format
         if (in_array($provider->provider, ['openai', 'groq', 'openrouter', 'custom'])) {
+            $effectiveUrl = $this->getEffectiveBaseUrl($baseUrl, $provider->provider);
             $formattedMessages = [];
             if (! empty($systemPrompt)) {
                 $formattedMessages[] = ['role' => 'system', 'content' => $systemPrompt];
@@ -301,11 +536,22 @@ class AiStudioService
                 ];
             }
 
-            $response = $client->withToken($apiKey)->post("{$baseUrl}/chat/completions", [
+            $req = ! empty($apiKey) ? $client->withToken($apiKey) : $client;
+            $response = $req->post("{$effectiveUrl}/chat/completions", [
                 'model' => $model,
                 'messages' => $formattedMessages,
                 'temperature' => 0.7,
             ]);
+
+            if ($response->status() === 404 && $effectiveUrl === $baseUrl) {
+                // Try fallback to /v1
+                $fallbackUrl = "{$baseUrl}/v1";
+                $response = $req->post("{$fallbackUrl}/chat/completions", [
+                    'model' => $model,
+                    'messages' => $formattedMessages,
+                    'temperature' => 0.7,
+                ]);
+            }
 
             if ($response->successful()) {
                 $data = $response->json();
