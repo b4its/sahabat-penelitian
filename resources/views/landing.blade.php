@@ -290,12 +290,6 @@
         <!-- 1. HERO SECTION                                                          -->
         <!-- ========================================================================= -->
         <section class="pt-14 pb-20 md:pt-24 md:pb-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center">
-            <!-- Badge Pill -->
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-slate-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 text-xs font-medium mb-8 backdrop-blur-md shadow-xs animate-float-slow">
-                <span class="flex h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400"></span>
-                <span>Standar Naskah Jurnal SINTA &amp; Scopus Terintegrasi</span>
-            </div>
-
             <!-- Headline -->
             <h1 class="text-3xl sm:text-5xl md:text-6xl lg:text-[64px] font-extrabold tracking-tight text-slate-900 dark:text-white max-w-4xl mx-auto leading-[1.12]">
                 Meneliti Lebih Dalam, Menulis Lebih Presisi, 
@@ -336,20 +330,20 @@
             <!-- Trust Chips Strip -->
             <div class="mt-16 pt-8 border-t border-slate-200/80 dark:border-white/[0.08] max-w-4xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 text-center">
                 <div class="p-4 rounded-2xl bg-white/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07]">
-                    <div class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">100%</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Format DOCX Murni OPC</div>
+                    <div class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">OPC XML</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Struktur DOCX Terstandar</div>
                 </div>
                 <div class="p-4 rounded-2xl bg-white/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07]">
-                    <div class="text-xl sm:text-2xl font-bold text-blue-600 dark:text-blue-400 tracking-tight">APA &amp; IEEE</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Sitasi Otomatis CrossRef</div>
+                    <div class="text-lg sm:text-xl font-bold text-blue-600 dark:text-blue-400 tracking-tight">APA &amp; IEEE</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Format Sitasi &amp; Bibliografi</div>
                 </div>
                 <div class="p-4 rounded-2xl bg-white/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07]">
-                    <div class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">PUEBI &amp; AI</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Audit Ejaan &amp; Keterbacaan</div>
+                    <div class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">PUEBI</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Pemeriksa Ejaan Baku</div>
                 </div>
                 <div class="p-4 rounded-2xl bg-white/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07]">
-                    <div class="text-xl sm:text-2xl font-bold text-blue-600 dark:text-blue-400 tracking-tight">0% Loss</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Integritas Struktur Naskah</div>
+                    <div class="text-lg sm:text-xl font-bold text-blue-600 dark:text-blue-400 tracking-tight">A4 (4-4-3-3)</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Preset Margin Akademik</div>
                 </div>
             </div>
         </section>
@@ -365,7 +359,7 @@
                         <i class="fa-solid fa-bolt mr-1 text-amber-500"></i> Simulator Naskah Langsung
                     </span>
                     <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                        Eksplorasi Kehebatan Studio Naskah Secara Langsung
+                        Simulasi Format &amp; Sitasi Naskah
                     </h2>
                     <p class="mt-3 text-slate-600 dark:text-slate-300 text-base sm:text-lg">
                         Coba langsung fitur penyesuaian gaya sitasi real-time, simulasi Lacak Perubahan (Track Changes), dan penghitungan metrik naskah tanpa meninggalkan halaman ini.
@@ -625,7 +619,7 @@
                     </p>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-200/70 dark:border-white/[0.07] text-xs font-medium text-slate-600 dark:text-slate-300">
                         <div class="flex items-center gap-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> 100% Pemrosesan Aman
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Pemrosesan Terisolasi
                         </div>
                         <div class="flex items-center gap-2">
                             <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Karantina Makro Berbahaya
@@ -818,89 +812,7 @@
 
 
         <!-- ========================================================================= -->
-        <!-- 6. TESTIMONIALS SECTION                                                   -->
-        <!-- ========================================================================= -->
-        <section class="py-16 md:py-24 bg-blue-50/50 dark:bg-slate-900/50 border-t border-blue-100 dark:border-blue-900/40">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="text-center max-w-2xl mx-auto mb-16">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-950/80 mb-3">
-                        <i class="fa-solid fa-comments mr-1 text-cyan-500"></i> Pengalaman Akademisi
-                    </span>
-                    <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                        Dipercaya Oleh Peneliti dan Dosen di Seluruh Nusantara
-                    </h2>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
-                    <!-- Testimonial 1 -->
-                    <div class="glass-card rounded-3xl p-7 border border-blue-200 dark:border-blue-800/80 flex flex-col justify-between shadow-sm hover:shadow-md transition-shadow">
-                        <div>
-                            <div class="flex items-center gap-1 text-amber-400 mb-4">
-                                <span class="inline-flex gap-0.5 text-amber-400 text-xs"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></span>
-                            </div>
-                            <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed italic mb-6">
-                                "Sebelumnya saya selalu khawatir format tabel dan margin berubah ketika mahasiswa bimbingan mengirim draf. Dengan Sahabat Penelitian, berkas DOCX yang diekspor 100% identik di Microsoft Word desktop. Fitur Track Changes-nya sangat memudahkan bimbingan jarak jauh."
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                            <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-sky-400 text-white font-bold flex items-center justify-center text-sm">
-                                HW
-                            </div>
-                            <div>
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white">Prof. Dr. Hendra Wijaya, M.Sc.</h4>
-                                <p class="text-xs text-slate-500 dark:text-slate-400">Guru Besar & Reviewer Jurnal Internasional</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Testimonial 2 -->
-                    <div class="glass-card rounded-3xl p-7 border border-blue-200 dark:border-blue-800/80 flex flex-col justify-between shadow-sm hover:shadow-md transition-shadow">
-                        <div>
-                            <div class="flex items-center gap-1 text-amber-400 mb-4">
-                                <span class="inline-flex gap-0.5 text-amber-400 text-xs"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></span>
-                            </div>
-                            <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed italic mb-6">
-                                "Lookup DOI otomatis dari CrossRef menghemat waktu riset kami hingga 70%. Saya tidak perlu lagi merapikan spasi dan tanda koma satu per satu pada daftar pustaka format APA. Ini standar baru platform penulisan akademik di Indonesia."
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                            <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-400 text-white font-bold flex items-center justify-center text-sm">
-                                RS
-                            </div>
-                            <div>
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white">Dr. Ratna Sari, S.T., M.Eng.</h4>
-                                <p class="text-xs text-slate-500 dark:text-slate-400">Peneliti Rekayasa Sistem & Dosen</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Testimonial 3 -->
-                    <div class="glass-card rounded-3xl p-7 border border-blue-200 dark:border-blue-800/80 flex flex-col justify-between shadow-sm hover:shadow-md transition-shadow">
-                        <div>
-                            <div class="flex items-center gap-1 text-amber-400 mb-4">
-                                <span class="inline-flex gap-0.5 text-amber-400 text-xs"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></span>
-                            </div>
-                            <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed italic mb-6">
-                                "Menyelesaikan tesis 250 halaman tanpa crash sama sekali. Navigasi outline judul cepat dan generator daftar isinya sangat akurat. Yang terpenting, data penelitian saya tidak pernah bocor ke server pihak ketiga."
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                            <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-cyan-600 to-blue-500 text-white font-bold flex items-center justify-center text-sm">
-                                AP
-                            </div>
-                            <div>
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white">Amanda Putri, S.Kom.</h4>
-                                <p class="text-xs text-slate-500 dark:text-slate-400">Kandidat Magister Ilmu Komputer</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-
-        <!-- ========================================================================= -->
-        <!-- 7. FREQUENTLY ASKED QUESTIONS (FAQ ACCORDION)                             -->
+        <!-- 6. FREQUENTLY ASKED QUESTIONS (FAQ ACCORDION)                             -->
         <!-- ========================================================================= -->
         <section id="faq" class="py-20 md:py-28 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-16">
@@ -1062,12 +974,8 @@
                         </span>
                     </div>
                     <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed pr-6">
-                        Platform asistensi riset dan olah naskah akademik terpadu. Memadukan keindahan antarmuka web, presisi format dokumen Open XML (<code class="font-mono text-xs text-blue-600 dark:text-blue-400">.docx</code>), dan automasi sitasi ilmiah berstandar internasional.
+                        Platform asistensi riset dan olah naskah akademik terpadu. Memadukan antarmuka web, presisi format dokumen Open XML (<code class="font-mono text-xs text-blue-600 dark:text-blue-400">.docx</code>), dan automasi sitasi ilmiah.
                     </p>
-                    <div class="flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>Semua Layanan Studio Beroperasi Normal (100% Uptime)</span>
-                    </div>
                 </div>
 
                 <!-- Quick Links (2 Cols) -->
@@ -1120,8 +1028,6 @@
                     </span>
                     <span class="text-slate-300 dark:text-slate-700">|</span>
                     <a href="#demo-studio" class="hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors">Simulator Ilmiah</a>
-                    <span class="text-slate-300 dark:text-slate-700">|</span>
-                    <span>Versi Sistem 2.5 (Core Stable)</span>
                 </div>
             </div>
         </div>
