@@ -204,10 +204,10 @@
                 <a href="#faq" class="px-3.5 py-2 rounded-lg hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/40 transition-colors">
                     FAQ
                 </a>
-                <a href="{{ route('panel.dashboard') }}" class="px-3.5 py-2 rounded-lg text-blue-600 dark:text-blue-400 font-bold hover:bg-blue-50/70 dark:hover:bg-blue-950/40 transition-colors flex items-center gap-1.5">
+                <span class="px-3.5 py-2 rounded-lg text-slate-400 dark:text-slate-500 font-semibold flex items-center gap-1.5 cursor-not-allowed select-none" title="Panel Riset masih dalam tahap pengembangan (Coming Soon)">
                     <span>Panel Riset</span>
-                    <span class="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 animate-pulse"></span>
-                </a>
+                    <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                </span>
             </nav>
 
             <!-- Right Controls: Theme Switcher + CTA -->
@@ -230,17 +230,20 @@
                     </svg>
                 </button>
 
-                <!-- Enter Editor CTA Button -->
-                <a
-                    href="{{ url('/editor') }}"
-                    class="relative inline-flex items-center gap-1.5 px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-600 hover:from-blue-700 hover:via-blue-800 hover:to-indigo-700 shadow-md shadow-blue-600/30 hover:shadow-lg hover:shadow-blue-600/40 transform hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 shrink-0"
+                <!-- Editor Naskah Coming Soon Badge -->
+                <button
+                    type="button"
+                    disabled
+                    title="Editor Naskah masih Coming Soon"
+                    class="relative inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 cursor-not-allowed shrink-0"
                 >
-                    <svg class="w-4 h-4 text-sky-200 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <svg class="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
-                    <span class="hidden sm:inline">Buka Editor Naskah</span>
+                    <span class="hidden sm:inline">Editor Naskah</span>
                     <span class="inline sm:hidden">Editor</span>
-                </a>
+                    <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                </button>
 
                 <!-- Mobile Navigation Menu Toggle Button -->
                 <button
@@ -275,13 +278,13 @@
             <a href="#faq" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
                 <i class="fa-solid fa-circle-question mr-2 text-amber-500"></i> FAQ
             </a>
-            <a href="{{ route('panel.dashboard') }}" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2 rounded-xl text-blue-600 dark:text-blue-400 font-bold hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors flex items-center justify-between">
+            <div class="px-3 py-2 rounded-xl text-slate-400 dark:text-slate-500 font-semibold flex items-center justify-between cursor-not-allowed select-none">
                 <span class="flex items-center gap-2">
                     <i class="fa-solid fa-table-columns"></i>
                     <span>Panel Riset</span>
                 </span>
-                <i class="fa-solid fa-arrow-right text-xs"></i>
-            </a>
+                <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+            </div>
         </div>
     </header>
 
@@ -311,18 +314,17 @@
 
             <!-- Hero Action Buttons -->
             <div class="mt-10 flex flex-wrap items-center justify-center gap-4">
-                <a
-                    href="{{ url('/editor') }}"
-                    class="px-8 py-4 rounded-2xl font-bold text-base text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-xl shadow-blue-600/35 hover:shadow-2xl hover:shadow-blue-600/45 transform hover:-translate-y-1 transition-all duration-200 flex items-center gap-3"
+                <button
+                    type="button"
+                    disabled
+                    class="px-7 py-4 rounded-2xl font-bold text-base text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm cursor-not-allowed flex items-center gap-3"
                 >
-                    <svg class="w-5 h-5 text-sky-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <svg class="w-5 h-5 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                     </svg>
-                    <span>Mulai Menulis Naskah Baru</span>
-                    <svg class="w-4 h-4 text-blue-200 transform group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                    </svg>
-                </a>
+                    <span>Editor Naskah</span>
+                    <span class="px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                </button>
 
                 <a
                     href="#demo-studio"
@@ -468,10 +470,10 @@
                             <span>Standar Format: <strong>A4 Portrait</strong></span>
                         </div>
                         <div>
-                            <a href="{{ url('/editor') }}" class="font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
-                                <span>Buka Naskah Ini di Editor Penuh</span>
-                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
-                            </a>
+                            <span class="font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                                <span>Editor Penuh &amp; Panel Riset</span>
+                                <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -579,8 +581,29 @@
                     <span class="inline-block text-xs font-bold text-cyan-600 dark:text-cyan-400">Snapshot Non-Destruktif →</span>
                 </div>
 
-                <!-- Feature 5: Wide Card (PUEBI, Audit Aksesibilitas & Mail Merge) -->
-                <div class="md:col-span-2 glass-card rounded-3xl p-8 lg:p-10 border border-blue-200/90 dark:border-blue-900/60 shadow-lg shadow-blue-500/5 hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-300 relative overflow-hidden group">
+                <!-- Feature 5: Editor Naskah & Panel Riset (Coming Soon) -->
+                <div class="glass-card rounded-3xl p-8 border border-amber-200/90 dark:border-amber-800/50 shadow-lg shadow-amber-500/5 hover:border-amber-400 dark:hover:border-amber-600 transition-all duration-300 relative overflow-hidden group">
+                    <div class="flex items-center justify-between gap-2 mb-5">
+                        <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-md shadow-amber-500/25">
+                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/60 border border-amber-200 dark:border-amber-700/70">
+                            Coming Soon
+                        </span>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
+                        Editor Naskah &amp; Panel Riset Terpadu
+                    </h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
+                        Ruang kerja penulisan A4 penuh beserta Panel Riset untuk manajemen draf, outline bab, dan progres publikasi ilmiah saat ini sedang dalam tahap penyempurnaan akhir.
+                    </p>
+                    <span class="inline-block text-xs font-bold text-amber-600 dark:text-amber-400">Segera Hadir — Coming Soon</span>
+                </div>
+
+                <!-- Feature 6: Full-Width Card (PUEBI, Audit Aksesibilitas & Mail Merge) -->
+                <div class="md:col-span-3 glass-card rounded-3xl p-8 lg:p-10 border border-blue-200/90 dark:border-blue-900/60 shadow-lg shadow-blue-500/5 hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-300 relative overflow-hidden group">
                     <div class="flex items-center gap-3 mb-5">
                         <div class="w-12 h-12 rounded-2xl bg-blue-700 text-white flex items-center justify-center shadow-md shadow-blue-700/25">
                             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -704,10 +727,10 @@
                                 Naskah hampir tuntas! Tambahkan sitasi terkini dari jurnal 5 tahun terakhir untuk memperkuat kebaruan hasil penelitian Anda.
                             </p>
 
-                            <a href="{{ url('/editor') }}" class="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/30 transition-all flex items-center justify-center gap-1.5">
-                                <span>Lengkapi di Xishie Studio</span>
-                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
-                            </a>
+                            <button type="button" disabled class="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-not-allowed flex items-center justify-center gap-2">
+                                <span>Editor Xishie Studio</span>
+                                <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                            </button>
                         </div>
 
                     </div>
@@ -990,15 +1013,14 @@
                     </p>
 
                     <div class="flex flex-wrap items-center justify-center gap-4">
-                        <a
-                            href="{{ url('/editor') }}"
-                            class="px-8 py-4 rounded-2xl font-bold text-base text-blue-900 bg-white hover:bg-blue-50 shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all duration-200 flex items-center gap-2.5"
+                        <button
+                            type="button"
+                            disabled
+                            class="px-7 py-4 rounded-2xl font-bold text-base text-blue-100 bg-white/15 border border-white/30 backdrop-blur-md cursor-not-allowed flex items-center gap-2.5"
                         >
-                            <span>Buka Xishie Studio Sekarang</span>
-                            <svg class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                            </svg>
-                        </a>
+                            <span>Editor Naskah &amp; Panel Riset</span>
+                            <span class="px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide rounded-full bg-amber-400 text-slate-900">Coming Soon</span>
+                        </button>
                         <a
                             href="#features"
                             class="px-6 py-4 rounded-2xl font-semibold text-base text-white border border-white/40 hover:bg-white/10 backdrop-blur-md transition-all duration-200"
@@ -1049,7 +1071,10 @@
                         <li><a href="#demo-studio" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Demo Naskah</a></li>
                         <li><a href="#workflow" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Alur Penelitian</a></li>
                         <li><a href="#calculator" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Kesiapan Naskah</a></li>
-                        <li><a href="{{ url('/editor') }}" class="hover:text-blue-600 dark:hover:text-blue-400 font-semibold text-blue-600 dark:text-blue-400 transition-colors">Studio Editor →</a></li>
+                        <li class="flex items-center gap-1.5 text-slate-400 dark:text-slate-500 cursor-not-allowed">
+                            <span>Studio Editor</span>
+                            <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                        </li>
                     </ul>
                 </div>
 
@@ -1082,7 +1107,10 @@
             <div class="pt-8 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
                 <p>© {{ date('Y') }} Sahabat Penelitian — Seluruh Hak Cipta Dilindungi.</p>
                 <div class="flex items-center gap-6">
-                    <a href="{{ url('/editor') }}" class="hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors">Ruang Kerja Naskah</a>
+                    <span class="inline-flex items-center gap-1.5 text-slate-400 dark:text-slate-500 font-medium cursor-not-allowed">
+                        <span>Ruang Kerja Naskah</span>
+                        <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                    </span>
                     <span class="text-slate-300 dark:text-slate-700">|</span>
                     <a href="#demo-studio" class="hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors">Simulator Ilmiah</a>
                     <span class="text-slate-300 dark:text-slate-700">|</span>
