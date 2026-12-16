@@ -92,56 +92,56 @@
 
         /* Glassmorphism Classes */
         .glass-panel {
-            background: rgba(255, 255, 255, 0.78);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(219, 234, 254, 0.7);
+            background: rgba(255, 255, 255, 0.82);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(226, 232, 240, 0.85);
         }
         .dark .glass-panel {
-            background: rgba(15, 23, 42, 0.75);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(30, 58, 138, 0.45);
+            background: rgba(7, 12, 24, 0.80);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.12);
         }
 
         .glass-card {
-            background: rgba(255, 255, 255, 0.85);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
         }
         .dark .glass-card {
-            background: rgba(15, 23, 42, 0.85);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+            background: rgba(13, 20, 38, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
         }
 
         /* Blue Gradient Text */
         .text-gradient-blue {
-            background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 50%, #0284c7 100%);
+            background: linear-gradient(135deg, #1e40af 0%, #2563eb 50%, #0284c7 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
         .dark .text-gradient-blue {
-            background: linear-gradient(135deg, #60a5fa 0%, #38bdf8 50%, #93c5fd 100%);
+            background: linear-gradient(135deg, #93c5fd 0%, #60a5fa 50%, #38bdf8 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
 
-        /* Ambient Glow Grid */
+        /* Subtle Architectural Grid */
         .bg-grid-pattern {
-            background-size: 36px 36px;
+            background-size: 48px 48px;
             background-image: 
-                linear-gradient(to right, rgba(59, 130, 246, 0.06) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(59, 130, 246, 0.06) 1px, transparent 1px);
+                linear-gradient(to right, rgba(37, 99, 235, 0.035) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(37, 99, 235, 0.035) 1px, transparent 1px);
         }
         .dark .bg-grid-pattern {
             background-image: 
-                linear-gradient(to right, rgba(59, 130, 246, 0.08) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(59, 130, 246, 0.08) 1px, transparent 1px);
+                linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
         }
     </style>
 </head>
-<body class="bg-slate-50 dark:bg-[#070d1e] text-slate-800 dark:text-slate-100 font-sans antialiased selection:bg-blue-600 selection:text-white transition-colors duration-300">
+<body class="bg-[#fafbfd] dark:bg-[#060b16] text-slate-800 dark:text-slate-100 font-sans antialiased selection:bg-blue-600 selection:text-white transition-colors duration-300 overflow-x-hidden">
 
     <!-- Flash Message Notification -->
     @if (session('success'))
@@ -156,101 +156,96 @@
         </div>
     @endif
 
-    <!-- Ambient Glow Spots (Atmospheric Blue Lighting) -->
+    <!-- Ambient Glow Spots (Restrained Atmospheric Lighting) -->
     <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div class="absolute -top-32 -left-28 w-96 md:w-[600px] h-96 md:h-[600px] bg-blue-400/20 dark:bg-blue-600/15 rounded-full blur-3xl animate-pulse-glow"></div>
-        <div class="absolute top-1/3 -right-32 w-80 md:w-[500px] h-80 md:h-[500px] bg-sky-400/20 dark:bg-sky-500/15 rounded-full blur-3xl animate-float-slow"></div>
-        <div class="absolute bottom-10 left-1/4 w-96 md:w-[650px] h-96 md:h-[650px] bg-indigo-500/15 dark:bg-blue-800/15 rounded-full blur-3xl animate-float-reverse"></div>
-        <div class="absolute inset-0 bg-grid-pattern pointer-events-none opacity-70"></div>
+        <div class="absolute -top-40 -left-32 w-96 md:w-[640px] h-96 md:h-[640px] bg-blue-500/[0.08] dark:bg-blue-600/[0.09] rounded-full blur-3xl animate-pulse-glow"></div>
+        <div class="absolute top-1/3 -right-40 w-80 md:w-[520px] h-80 md:h-[520px] bg-sky-500/[0.07] dark:bg-sky-500/[0.07] rounded-full blur-3xl animate-float-slow"></div>
+        <div class="absolute bottom-0 left-1/3 w-96 md:w-[600px] h-96 md:h-[600px] bg-indigo-500/[0.06] dark:bg-blue-800/[0.08] rounded-full blur-3xl animate-float-reverse"></div>
+        <div class="absolute inset-0 bg-grid-pattern pointer-events-none opacity-80"></div>
     </div>
 
     <!-- Navigation Header (Sticky Glassmorphism) -->
-    <header class="sticky top-0 z-50 glass-panel border-b border-blue-100 dark:border-blue-900/50 transition-colors duration-300">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-2">
+    <header class="sticky top-0 z-50 glass-panel border-b border-slate-200/80 dark:border-white/[0.08] transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-3">
             <!-- Brand Logo -->
-            <a href="{{ url('/') }}" class="flex items-center gap-2.5 sm:gap-3 group focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-xl p-1 min-w-0">
-                <div class="relative w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-blue-700 via-blue-600 to-sky-400 flex items-center justify-center shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform duration-300 shrink-0">
-                    <!-- Atom & Feather Icon -->
-                    <svg class="w-5 h-5 sm:w-6 sm:h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <a href="{{ url('/') }}" class="flex items-center gap-2.5 sm:gap-3 group focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-xl p-1 min-w-0 shrink-0">
+                <div class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-sky-500 flex items-center justify-center shadow-md shadow-blue-600/20 group-hover:scale-105 transition-transform duration-300 shrink-0">
+                    <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                     </svg>
-                    <span class="absolute -bottom-1 -right-1 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-900 rounded-full animate-ping"></span>
-                    <span class="absolute -bottom-1 -right-1 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-900 rounded-full"></span>
                 </div>
                 <div class="flex flex-col min-w-0">
-                    <span class="text-base sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 truncate">
+                    <span class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-1 whitespace-nowrap">
                         Sahabat <span class="text-blue-600 dark:text-blue-400">Penelitian</span>
                     </span>
-                    <span class="text-[10px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 -mt-0.5 tracking-wide truncate hidden sm:block">
+                    <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 -mt-0.5 tracking-wide whitespace-nowrap hidden sm:block">
                         Platform Riset & Naskah Ilmiah
                     </span>
                 </div>
             </a>
 
-            <!-- Navigation Links -->
-            <nav class="hidden md:flex items-center gap-1 text-sm font-medium text-slate-600 dark:text-slate-300">
-                <a href="#features" class="px-3.5 py-2 rounded-lg hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/40 transition-colors">
+            <!-- Navigation Links (Single-line, never wraps) -->
+            <nav class="hidden lg:flex items-center gap-1 text-[13px] font-medium text-slate-600 dark:text-slate-300">
+                <a href="#features" class="px-3 py-2 rounded-lg whitespace-nowrap hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/[0.06] transition-colors">
                     Fitur Unggulan
                 </a>
-                <a href="#demo-studio" class="px-3.5 py-2 rounded-lg hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/40 transition-colors">
+                <a href="#demo-studio" class="px-3 py-2 rounded-lg whitespace-nowrap hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/[0.06] transition-colors">
                     Demo Interaktif
                 </a>
-                <a href="#workflow" class="px-3.5 py-2 rounded-lg hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/40 transition-colors">
+                <a href="#workflow" class="px-3 py-2 rounded-lg whitespace-nowrap hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/[0.06] transition-colors">
                     Alur Riset
                 </a>
-                <a href="#calculator" class="px-3.5 py-2 rounded-lg hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/40 transition-colors">
+                <a href="#calculator" class="px-3 py-2 rounded-lg whitespace-nowrap hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/[0.06] transition-colors">
                     Kesiapan Naskah
                 </a>
-                <a href="#faq" class="px-3.5 py-2 rounded-lg hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/40 transition-colors">
+                <a href="#faq" class="px-3 py-2 rounded-lg whitespace-nowrap hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/[0.06] transition-colors">
                     FAQ
                 </a>
-                <span class="px-3.5 py-2 rounded-lg text-slate-400 dark:text-slate-500 font-semibold flex items-center gap-1.5 cursor-not-allowed select-none" title="Panel Riset masih dalam tahap pengembangan (Coming Soon)">
+                <span class="px-3 py-2 rounded-lg text-slate-400 dark:text-slate-500 font-medium flex items-center gap-1.5 whitespace-nowrap cursor-not-allowed select-none" title="Panel Riset masih dalam tahap pengembangan (Coming Soon)">
                     <span>Panel Riset</span>
-                    <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                    <span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 dark:bg-white/[0.06] dark:text-slate-400 dark:border-white/10 whitespace-nowrap">Coming Soon</span>
                 </span>
             </nav>
 
-            <!-- Right Controls: Theme Switcher + CTA -->
-            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+            <!-- Right Controls: Theme Switcher + Coming Soon Status + Mobile Toggle -->
+            <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
                 <!-- Theme Switch Toggle Button -->
                 <button
                     id="theme-toggle"
                     type="button"
                     aria-label="Ganti Tema (Gelap / Terang)"
-                    class="relative p-2 sm:p-2.5 rounded-xl border border-blue-200 dark:border-blue-800/80 bg-white/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-400 dark:hover:border-blue-600 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 group shrink-0"
+                    class="relative p-2 sm:p-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-300 dark:hover:border-blue-500/40 shadow-xs transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 group shrink-0 cursor-pointer"
                     title="Ganti Tema (Gelap / Terang)"
                 >
-                    <!-- Sun Icon (Shown in Dark Mode) -->
-                    <svg id="theme-toggle-light-icon" class="w-4 h-4 sm:w-5 sm:h-5 hidden dark:block text-amber-400 transform group-hover:rotate-45 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <svg id="theme-toggle-light-icon" class="w-4 h-4 sm:w-[18px] sm:h-[18px] hidden dark:block text-amber-300 transform group-hover:rotate-45 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
                     </svg>
-                    <!-- Moon Icon (Shown in Light Mode) -->
-                    <svg id="theme-toggle-dark-icon" class="w-4 h-4 sm:w-5 sm:h-5 block dark:hidden text-blue-600 transform group-hover:-rotate-12 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <svg id="theme-toggle-dark-icon" class="w-4 h-4 sm:w-[18px] sm:h-[18px] block dark:hidden text-blue-600 transform group-hover:-rotate-12 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
                     </svg>
                 </button>
 
-                <!-- Editor Naskah Coming Soon Badge -->
+                <!-- Editor Naskah Coming Soon Pill -->
                 <button
                     type="button"
                     disabled
                     title="Editor Naskah masih Coming Soon"
-                    class="relative inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 cursor-not-allowed shrink-0"
+                    class="relative inline-flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl font-medium text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 bg-slate-100/90 dark:bg-white/[0.04] border border-slate-200/90 dark:border-white/10 cursor-not-allowed whitespace-nowrap shrink-0"
                 >
-                    <svg class="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <svg class="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
                     <span class="hidden sm:inline">Editor Naskah</span>
                     <span class="inline sm:hidden">Editor</span>
-                    <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                    <span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-blue-50 text-blue-600 border border-blue-200/70 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-400/20 whitespace-nowrap">Soon</span>
                 </button>
 
-                <!-- Mobile Navigation Menu Toggle Button -->
+                <!-- Mobile & Tablet Navigation Menu Toggle Button -->
                 <button
                     id="mobile-menu-toggle"
                     type="button"
                     aria-label="Menu Navigasi Mobile"
-                    class="md:hidden p-2 rounded-xl border border-blue-200 dark:border-blue-800/80 bg-white/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 focus:outline-none cursor-pointer"
+                    class="lg:hidden p-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 focus:outline-none cursor-pointer"
                     onclick="toggleLandingMobileMenu()"
                 >
                     <i id="mobile-menu-icon" class="fa-solid fa-bars text-sm"></i>
@@ -258,32 +253,32 @@
             </div>
         </div>
 
-        <!-- Mobile Navigation Drawer -->
+        <!-- Mobile & Tablet Navigation Drawer -->
         <div
             id="mobile-nav-menu"
-            class="hidden md:hidden border-t border-blue-100 dark:border-blue-900/40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-3 space-y-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-xl"
+            class="hidden lg:hidden border-t border-slate-200/80 dark:border-white/[0.08] bg-white/95 dark:bg-[#070c18]/95 backdrop-blur-xl px-4 py-3 space-y-1 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-2xl"
         >
-            <a href="#features" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+            <a href="#features" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
                 <i class="fa-solid fa-wand-magic-sparkles mr-2 text-blue-500"></i> Fitur Unggulan
             </a>
-            <a href="#demo-studio" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-                <i class="fa-solid fa-laptop-code mr-2 text-indigo-500"></i> Demo Interaktif
+            <a href="#demo-studio" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                <i class="fa-solid fa-laptop-code mr-2 text-blue-500"></i> Demo Interaktif
             </a>
-            <a href="#workflow" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-                <i class="fa-solid fa-diagram-project mr-2 text-sky-500"></i> Alur Riset
+            <a href="#workflow" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                <i class="fa-solid fa-diagram-project mr-2 text-blue-500"></i> Alur Riset
             </a>
-            <a href="#calculator" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-                <i class="fa-solid fa-calculator mr-2 text-emerald-500"></i> Kesiapan Naskah
+            <a href="#calculator" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                <i class="fa-solid fa-calculator mr-2 text-blue-500"></i> Kesiapan Naskah
             </a>
-            <a href="#faq" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-                <i class="fa-solid fa-circle-question mr-2 text-amber-500"></i> FAQ
+            <a href="#faq" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                <i class="fa-solid fa-circle-question mr-2 text-blue-500"></i> FAQ
             </a>
-            <div class="px-3 py-2 rounded-xl text-slate-400 dark:text-slate-500 font-semibold flex items-center justify-between cursor-not-allowed select-none">
+            <div class="px-3 py-2.5 rounded-xl text-slate-400 dark:text-slate-500 font-medium flex items-center justify-between cursor-not-allowed select-none">
                 <span class="flex items-center gap-2">
                     <i class="fa-solid fa-table-columns"></i>
                     <span>Panel Riset</span>
                 </span>
-                <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 dark:bg-white/[0.06] dark:text-slate-400 dark:border-white/10">Coming Soon</span>
             </div>
         </div>
     </header>
@@ -294,66 +289,66 @@
         <!-- ========================================================================= -->
         <!-- 1. HERO SECTION                                                          -->
         <!-- ========================================================================= -->
-        <section class="pt-12 pb-20 md:pt-20 md:pb-32 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center">
+        <section class="pt-14 pb-20 md:pt-24 md:pb-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center">
             <!-- Badge Pill -->
-            <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full border border-blue-300/80 dark:border-blue-700/60 bg-blue-50/80 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-xs sm:text-sm font-medium mb-8 backdrop-blur-md shadow-xs animate-float-slow">
-                <span class="flex h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400 animate-ping"></span>
-                <span><i class="fa-solid fa-wand-magic-sparkles mr-1 text-amber-500"></i> Standar Naskah Jurnal SINTA & Scopus Terintegrasi</span>
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-slate-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 text-xs font-medium mb-8 backdrop-blur-md shadow-xs animate-float-slow">
+                <span class="flex h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400"></span>
+                <span>Standar Naskah Jurnal SINTA &amp; Scopus Terintegrasi</span>
             </div>
 
             <!-- Headline -->
-            <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-tight text-slate-900 dark:text-white max-w-5xl mx-auto leading-tight sm:leading-tight">
+            <h1 class="text-3xl sm:text-5xl md:text-6xl lg:text-[64px] font-extrabold tracking-tight text-slate-900 dark:text-white max-w-4xl mx-auto leading-[1.12]">
                 Meneliti Lebih Dalam, Menulis Lebih Presisi, 
                 <span class="block text-gradient-blue mt-2">Publikasi Berstandar Global.</span>
             </h1>
 
             <!-- Subtitle -->
-            <p class="mt-6 text-lg sm:text-xl text-slate-600 dark:text-slate-300 max-w-3xl mx-auto leading-relaxed">
-                <strong>Sahabat Penelitian</strong> menyatukan kemudahan editor naskah berpresisi kertas A4, mesin sitasi otomatis (APA 7th, IEEE, Harvard), analisis tata bahasa PUEBI, dan format Open XML (<code class="text-blue-600 dark:text-blue-400 font-mono text-sm">.docx</code>) murni tanpa risiko kerusakan layout.
+            <p class="mt-6 text-base sm:text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                <strong class="text-slate-900 dark:text-slate-200 font-semibold">Sahabat Penelitian</strong> menyatukan editor naskah berpresisi kertas A4, mesin sitasi otomatis (APA 7th, IEEE, Harvard), analisis tata bahasa PUEBI, dan format Open XML (<code class="text-blue-600 dark:text-blue-400 font-mono text-sm">.docx</code>) murni tanpa risiko kerusakan layout.
             </p>
 
             <!-- Hero Action Buttons -->
-            <div class="mt-10 flex flex-wrap items-center justify-center gap-4">
-                <button
-                    type="button"
-                    disabled
-                    class="px-7 py-4 rounded-2xl font-bold text-base text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm cursor-not-allowed flex items-center gap-3"
-                >
-                    <svg class="w-5 h-5 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    <span>Editor Naskah</span>
-                    <span class="px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
-                </button>
-
+            <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3.5">
                 <a
                     href="#demo-studio"
-                    class="px-7 py-4 rounded-2xl font-semibold text-base text-slate-700 dark:text-slate-200 bg-white/90 dark:bg-slate-800/90 hover:bg-blue-50 dark:hover:bg-slate-700/80 border border-blue-200 dark:border-blue-800 shadow-sm hover:shadow-md transform hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-2.5"
+                    class="w-full sm:w-auto px-7 py-3.5 rounded-xl font-semibold text-sm sm:text-base text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-lg shadow-blue-600/25 hover:shadow-xl hover:shadow-blue-600/30 transform hover:-translate-y-0.5 transition-all duration-200 inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
                 >
-                    <svg class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <svg class="w-4 h-4 text-blue-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                     <span>Coba Demo Interaktif</span>
                 </a>
+
+                <button
+                    type="button"
+                    disabled
+                    class="w-full sm:w-auto px-6 py-3.5 rounded-xl font-medium text-sm sm:text-base text-slate-500 dark:text-slate-400 bg-white/80 dark:bg-white/[0.04] border border-slate-200/90 dark:border-white/10 shadow-xs cursor-not-allowed inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
+                >
+                    <svg class="w-4 h-4 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span>Editor Naskah</span>
+                    <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-blue-50 text-blue-600 border border-blue-200/70 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-400/20">Coming Soon</span>
+                </button>
             </div>
 
             <!-- Trust Chips Strip -->
-            <div class="mt-14 pt-8 border-t border-slate-200/80 dark:border-slate-800 max-w-4xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-                <div class="p-3 rounded-xl bg-white/60 dark:bg-slate-800/40 border border-blue-100/80 dark:border-blue-900/40">
-                    <div class="text-2xl font-extrabold text-blue-600 dark:text-blue-400">100%</div>
+            <div class="mt-16 pt-8 border-t border-slate-200/80 dark:border-white/[0.08] max-w-4xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 text-center">
+                <div class="p-4 rounded-2xl bg-white/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07]">
+                    <div class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">100%</div>
                     <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Format DOCX Murni OPC</div>
                 </div>
-                <div class="p-3 rounded-xl bg-white/60 dark:bg-slate-800/40 border border-blue-100/80 dark:border-blue-900/40">
-                    <div class="text-2xl font-extrabold text-blue-600 dark:text-blue-400">APA & IEEE</div>
+                <div class="p-4 rounded-2xl bg-white/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07]">
+                    <div class="text-xl sm:text-2xl font-bold text-blue-600 dark:text-blue-400 tracking-tight">APA &amp; IEEE</div>
                     <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Sitasi Otomatis CrossRef</div>
                 </div>
-                <div class="p-3 rounded-xl bg-white/60 dark:bg-slate-800/40 border border-blue-100/80 dark:border-blue-900/40">
-                    <div class="text-2xl font-extrabold text-blue-600 dark:text-blue-400">PUEBI & AI</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Audit Ejaan & Keterbacaan</div>
+                <div class="p-4 rounded-2xl bg-white/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07]">
+                    <div class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">PUEBI &amp; AI</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Audit Ejaan &amp; Keterbacaan</div>
                 </div>
-                <div class="p-3 rounded-xl bg-white/60 dark:bg-slate-800/40 border border-blue-100/80 dark:border-blue-900/40">
-                    <div class="text-2xl font-extrabold text-blue-600 dark:text-blue-400">0% Loss</div>
+                <div class="p-4 rounded-2xl bg-white/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07]">
+                    <div class="text-xl sm:text-2xl font-bold text-blue-600 dark:text-blue-400 tracking-tight">0% Loss</div>
                     <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Integritas Struktur Naskah</div>
                 </div>
             </div>
@@ -470,9 +465,9 @@
                             <span>Standar Format: <strong>A4 Portrait</strong></span>
                         </div>
                         <div>
-                            <span class="font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                            <span class="font-medium text-slate-500 dark:text-slate-400 inline-flex items-center gap-2 whitespace-nowrap">
                                 <span>Editor Penuh &amp; Panel Riset</span>
-                                <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                                <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-blue-50 text-blue-600 border border-blue-200/70 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-400/20">Coming Soon</span>
                             </span>
                         </div>
                     </div>
@@ -501,134 +496,142 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
                 
                 <!-- Feature 1: Wide Card (DOCX Murni & Presisi A4) -->
-                <div class="md:col-span-2 glass-card rounded-3xl p-8 lg:p-10 border border-blue-200/90 dark:border-blue-900/60 shadow-lg shadow-blue-500/5 hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-300 relative overflow-hidden group">
-                    <div class="absolute -right-10 -bottom-10 w-64 h-64 bg-blue-500/10 dark:bg-blue-600/10 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-500"></div>
+                <div class="md:col-span-2 glass-card rounded-3xl p-8 lg:p-10 border border-slate-200/90 dark:border-white/[0.08] shadow-sm hover:border-blue-400/60 dark:hover:border-blue-500/40 transition-all duration-300 relative overflow-hidden group">
+                    <div class="absolute -right-12 -bottom-12 w-64 h-64 bg-blue-500/[0.06] dark:bg-blue-500/[0.08] rounded-full blur-2xl group-hover:scale-125 transition-transform duration-500"></div>
                     <div class="flex items-center gap-3 mb-5">
-                        <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/25">
-                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <div class="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
                         </div>
-                        <span class="px-3 py-1 rounded-full text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800">
+                        <span class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-blue-600 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-400/20">
                             OPC Open XML Asli
                         </span>
                     </div>
-                    <h3 class="text-2xl font-bold text-slate-900 dark:text-white mb-3">
-                        Format DOCX Asli Berstandar Microsoft Word & LibreOffice
+                    <h3 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mb-3">
+                        Format DOCX Asli Berstandar Microsoft Word &amp; LibreOffice
                     </h3>
-                    <p class="text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
-                        Bukan sekadar berkas HTML yang diubah ekstensinya. Generator dokumen kami merakit arsip ZIP OPC murni dengan berkas XML terstruktur (<code class="text-blue-600 dark:text-blue-400 font-mono text-xs">word/document.xml</code>, <code class="text-blue-600 dark:text-blue-400 font-mono text-xs">styles.xml</code>, <code class="text-blue-600 dark:text-blue-400 font-mono text-xs">numbering.xml</code>). Margin standar skripsi 4-4-3-3 cm, seksi portrait dan landscape mandiri, penomoran Romawi pada halaman awal, dan tabel gabung (<code class="text-blue-600 dark:text-blue-400 font-mono text-xs">gridSpan</code> & <code class="text-blue-600 dark:text-blue-400 font-mono text-xs">vMerge</code>) terjaga sempurna.
+                    <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+                        Bukan sekadar berkas HTML yang diubah ekstensinya. Generator dokumen kami merakit arsip ZIP OPC murni dengan berkas XML terstruktur (<code class="text-blue-600 dark:text-blue-400 font-mono text-xs">word/document.xml</code>, <code class="text-blue-600 dark:text-blue-400 font-mono text-xs">styles.xml</code>, <code class="text-blue-600 dark:text-blue-400 font-mono text-xs">numbering.xml</code>). Margin standar skripsi 4-4-3-3 cm, seksi portrait dan landscape mandiri, penomoran Romawi pada halaman awal, dan tabel gabung (<code class="text-blue-600 dark:text-blue-400 font-mono text-xs">gridSpan</code> &amp; <code class="text-blue-600 dark:text-blue-400 font-mono text-xs">vMerge</code>) terjaga sempurna.
                     </p>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-200/60 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-200/70 dark:border-white/[0.07] text-xs font-medium text-slate-600 dark:text-slate-300">
                         <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-blue-500"></span> Section Breaks Bebas
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Section Breaks Bebas
                         </div>
                         <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-blue-500"></span> Header & Footer Mandiri
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Header &amp; Footer Mandiri
                         </div>
                         <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-blue-500"></span> Table Repeating Headers
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Table Repeating Headers
                         </div>
                     </div>
                 </div>
 
                 <!-- Feature 2: Sitasi Otomatis -->
-                <div class="glass-card rounded-3xl p-8 border border-blue-200/90 dark:border-blue-900/60 shadow-lg shadow-blue-500/5 hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-300 relative overflow-hidden group">
-                    <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/25 mb-5">
-                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                        </svg>
+                <div class="glass-card rounded-3xl p-8 border border-slate-200/90 dark:border-white/[0.08] shadow-sm hover:border-blue-400/60 dark:hover:border-blue-500/40 transition-all duration-300 relative overflow-hidden group flex flex-col justify-between">
+                    <div>
+                        <div class="w-11 h-11 rounded-2xl bg-slate-900 dark:bg-white/[0.08] text-blue-400 border border-slate-800 dark:border-white/10 flex items-center justify-center mb-5">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
+                            Sitasi &amp; Lookup DOI Otomatis
+                        </h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
+                            Cukup ketikkan judul atau tempel nomor DOI, sistem langsung mengambil metadata resmi dari CrossRef dan Google Books. Pembuatan daftar pustaka berformat gantung (<em class="text-blue-600 dark:text-blue-400">hanging indent</em>) sesuai pedoman APA 7th, IEEE, atau Harvard.
+                        </p>
                     </div>
-                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
-                        Sitasi & Lookup DOI Otomatis
-                    </h3>
-                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
-                        Cukup ketikkan judul atau tempel nomor DOI, sistem langsung mengambil metadata resmi dari CrossRef dan Google Books. Pembuatan daftar pustaka berformat gantung (<em class="text-blue-600 dark:text-blue-400">hanging indent</em>) sesuai pedoman APA 7th, IEEE, atau Harvard.
-                    </p>
-                    <span class="inline-block text-xs font-bold text-indigo-600 dark:text-indigo-400">Terkoneksi CrossRef Global API →</span>
+                    <span class="inline-block text-xs font-semibold text-blue-600 dark:text-blue-400">Terkoneksi CrossRef Global API →</span>
                 </div>
 
                 <!-- Feature 3: Lacak Perubahan & Review -->
-                <div class="glass-card rounded-3xl p-8 border border-blue-200/90 dark:border-blue-900/60 shadow-lg shadow-blue-500/5 hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-300 relative overflow-hidden group">
-                    <div class="w-12 h-12 rounded-2xl bg-sky-500 text-white flex items-center justify-center shadow-md shadow-sky-500/25 mb-5">
-                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                        </svg>
+                <div class="glass-card rounded-3xl p-8 border border-slate-200/90 dark:border-white/[0.08] shadow-sm hover:border-blue-400/60 dark:hover:border-blue-500/40 transition-all duration-300 relative overflow-hidden group flex flex-col justify-between">
+                    <div>
+                        <div class="w-11 h-11 rounded-2xl bg-slate-900 dark:bg-white/[0.08] text-blue-400 border border-slate-800 dark:border-white/10 flex items-center justify-center mb-5">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
+                            Lacak Perubahan &amp; Review Ilmiah
+                        </h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
+                            Fitur Track Changes bawaan dengan tag <code class="text-blue-600 dark:text-blue-400 font-mono text-xs">w:ins</code> dan <code class="text-blue-600 dark:text-blue-400 font-mono text-xs">w:del</code>. Pembimbing dan reviewer dapat menambahkan komentar berlabuh (<em class="text-blue-600 dark:text-blue-400">anchored comments</em>) dan membandingkan revisi naskah secara <em class="text-blue-600 dark:text-blue-400">legal blackline diff</em>.
+                        </p>
                     </div>
-                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
-                        Lacak Perubahan & Review Ilmiah
-                    </h3>
-                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
-                        Fitur Track Changes bawaan dengan tag <code class="text-blue-600 dark:text-blue-400 font-mono text-xs">w:ins</code> dan <code class="text-blue-600 dark:text-blue-400 font-mono text-xs">w:del</code>. Pembimbing dan reviewer dapat menambahkan komentar berlabuh (<em class="text-blue-600 dark:text-blue-400">anchored comments</em>) dan membandingkan revisi naskah secara <em class="text-blue-600 dark:text-blue-400">legal blackline diff</em>.
-                    </p>
-                    <span class="inline-block text-xs font-bold text-sky-600 dark:text-sky-400">Kompatibel Track Changes Word →</span>
+                    <span class="inline-block text-xs font-semibold text-blue-600 dark:text-blue-400">Kompatibel Track Changes Word →</span>
                 </div>
 
                 <!-- Feature 4: Kolaborasi Real-Time & Versi Server -->
-                <div class="glass-card rounded-3xl p-8 border border-blue-200/90 dark:border-blue-900/60 shadow-lg shadow-blue-500/5 hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-300 relative overflow-hidden group">
-                    <div class="w-12 h-12 rounded-2xl bg-cyan-600 text-white flex items-center justify-center shadow-md shadow-cyan-600/25 mb-5">
-                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                        </svg>
+                <div class="glass-card rounded-3xl p-8 border border-slate-200/90 dark:border-white/[0.08] shadow-sm hover:border-blue-400/60 dark:hover:border-blue-500/40 transition-all duration-300 relative overflow-hidden group flex flex-col justify-between">
+                    <div>
+                        <div class="w-11 h-11 rounded-2xl bg-slate-900 dark:bg-white/[0.08] text-blue-400 border border-slate-800 dark:border-white/10 flex items-center justify-center mb-5">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
+                            Kolaborasi Multi-Peneliti &amp; Versi Server
+                        </h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
+                            Tulis artikel ilmiah bersama tim laboratorium tanpa takut konflik revisi. Didukung sinkronisasi posisi kursor real-time, jejak audit riwayat mutasi (<code class="text-blue-600 dark:text-blue-400 font-mono text-xs">audit_events</code>), dan snapshot versi yang tidak pernah menghapus sejarah draf lama.
+                        </p>
                     </div>
-                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
-                        Kolaborasi Multi-Peneliti & Versi Server
-                    </h3>
-                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
-                        Tulis artikel ilmiah bersama tim laboratorium tanpa takut konflik revisi. Didukung sinkronisasi posisi kursor real-time, jejak audit riwayat mutasi (<code class="text-blue-600 dark:text-blue-400 font-mono text-xs">audit_events</code>), dan snapshot versi yang tidak pernah menghapus sejarah draf lama.
-                    </p>
-                    <span class="inline-block text-xs font-bold text-cyan-600 dark:text-cyan-400">Snapshot Non-Destruktif →</span>
+                    <span class="inline-block text-xs font-semibold text-blue-600 dark:text-blue-400">Snapshot Non-Destruktif →</span>
                 </div>
 
                 <!-- Feature 5: Editor Naskah & Panel Riset (Coming Soon) -->
-                <div class="glass-card rounded-3xl p-8 border border-amber-200/90 dark:border-amber-800/50 shadow-lg shadow-amber-500/5 hover:border-amber-400 dark:hover:border-amber-600 transition-all duration-300 relative overflow-hidden group">
-                    <div class="flex items-center justify-between gap-2 mb-5">
-                        <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-md shadow-amber-500/25">
-                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
+                <div class="glass-card rounded-3xl p-8 border border-slate-200/90 dark:border-white/[0.08] shadow-sm hover:border-blue-400/60 dark:hover:border-blue-500/40 transition-all duration-300 relative overflow-hidden group flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-5">
+                            <div class="w-11 h-11 rounded-2xl bg-slate-900 dark:bg-white/[0.08] text-blue-400 border border-slate-800 dark:border-white/10 flex items-center justify-center">
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-400/20 whitespace-nowrap">
+                                Coming Soon
+                            </span>
                         </div>
-                        <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/60 border border-amber-200 dark:border-amber-700/70">
-                            Coming Soon
-                        </span>
+                        <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
+                            Editor Naskah &amp; Panel Riset Terpadu
+                        </h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
+                            Ruang kerja penulisan A4 penuh beserta Panel Riset untuk manajemen draf, outline bab, dan progres publikasi ilmiah saat ini sedang dalam tahap penyempurnaan akhir.
+                        </p>
                     </div>
-                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
-                        Editor Naskah &amp; Panel Riset Terpadu
-                    </h3>
-                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
-                        Ruang kerja penulisan A4 penuh beserta Panel Riset untuk manajemen draf, outline bab, dan progres publikasi ilmiah saat ini sedang dalam tahap penyempurnaan akhir.
-                    </p>
-                    <span class="inline-block text-xs font-bold text-amber-600 dark:text-amber-400">Segera Hadir — Coming Soon</span>
+                    <span class="inline-block text-xs font-semibold text-slate-500 dark:text-slate-400">Segera Hadir — Coming Soon</span>
                 </div>
 
                 <!-- Feature 6: Full-Width Card (PUEBI, Audit Aksesibilitas & Mail Merge) -->
-                <div class="md:col-span-3 glass-card rounded-3xl p-8 lg:p-10 border border-blue-200/90 dark:border-blue-900/60 shadow-lg shadow-blue-500/5 hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-300 relative overflow-hidden group">
+                <div class="md:col-span-3 glass-card rounded-3xl p-8 lg:p-10 border border-slate-200/90 dark:border-white/[0.08] shadow-sm hover:border-blue-400/60 dark:hover:border-blue-500/40 transition-all duration-300 relative overflow-hidden group">
                     <div class="flex items-center gap-3 mb-5">
-                        <div class="w-12 h-12 rounded-2xl bg-blue-700 text-white flex items-center justify-center shadow-md shadow-blue-700/25">
-                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <div class="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                             </svg>
                         </div>
-                        <span class="px-3 py-1 rounded-full text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800">
-                            PUEBI & Keamanan Privasi
+                        <span class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-blue-600 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-400/20">
+                            PUEBI &amp; Keamanan Privasi
                         </span>
                     </div>
-                    <h3 class="text-2xl font-bold text-slate-900 dark:text-white mb-3">
-                        Pemeriksa Tata Bahasa PUEBI, Mail Merge & Perlindungan Sandi
+                    <h3 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mb-3">
+                        Pemeriksa Tata Bahasa PUEBI, Mail Merge &amp; Perlindungan Sandi
                     </h3>
-                    <p class="text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
+                    <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
                         Pengecekan ejaan baku bahasa Indonesia, pemisahan tanda baca, dan audit aksesibilitas dokumen (heading skip, alt image, header tabel). Dilengkapi Mail Merge berbasis CSV untuk mencetak surat undangan seminar dan amplop naskah massal, serta proteksi sandi dokumen berbasis Bcrypt yang aman dari intrusi data.
                     </p>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-200/60 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-200/70 dark:border-white/[0.07] text-xs font-medium text-slate-600 dark:text-slate-300">
                         <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 100% Pemrosesan Aman
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> 100% Pemrosesan Aman
                         </div>
                         <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Karantina Makro Berbahaya
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Karantina Makro Berbahaya
                         </div>
                         <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Batch Mail Merge CSV
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Batch Mail Merge CSV
                         </div>
                     </div>
                 </div>
@@ -727,9 +730,9 @@
                                 Naskah hampir tuntas! Tambahkan sitasi terkini dari jurnal 5 tahun terakhir untuk memperkuat kebaruan hasil penelitian Anda.
                             </p>
 
-                            <button type="button" disabled class="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-not-allowed flex items-center justify-center gap-2">
+                            <button type="button" disabled class="w-full py-2.5 px-4 rounded-xl font-semibold text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 cursor-not-allowed flex items-center justify-center gap-2 whitespace-nowrap">
                                 <span>Editor Xishie Studio</span>
-                                <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                                <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-blue-50 text-blue-600 border border-blue-200/70 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-400/20">Coming Soon</span>
                             </button>
                         </div>
 
@@ -995,38 +998,42 @@
         <!-- ========================================================================= -->
         <!-- 8. FINAL CALL TO ACTION (ROYAL BLUE GRADIENT BANNER)                      -->
         <!-- ========================================================================= -->
-        <section class="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="relative rounded-3xl overflow-hidden bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-8 sm:p-14 lg:p-16 text-center text-white shadow-2xl shadow-blue-600/30">
-                <!-- Background Accent Glow -->
-                <div class="absolute -top-24 -left-24 w-80 h-80 bg-white/15 rounded-full blur-2xl pointer-events-none"></div>
-                <div class="absolute -bottom-24 -right-24 w-80 h-80 bg-sky-400/20 rounded-full blur-2xl pointer-events-none"></div>
+        <section class="py-16 md:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="relative rounded-3xl overflow-hidden bg-gradient-to-br from-slate-900 via-[#0d1b3e] to-slate-950 border border-blue-500/20 p-8 sm:p-14 lg:p-16 text-center text-white shadow-2xl shadow-slate-950/30">
+                <!-- Restrained Architectural Glow -->
+                <div class="absolute -top-28 left-1/2 -translate-x-1/2 w-[480px] h-64 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/40 to-transparent pointer-events-none"></div>
 
-                <div class="relative z-10 max-w-3xl mx-auto">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-white/20 text-white backdrop-blur-md mb-6">
-                        <i class="fa-solid fa-graduation-cap mr-1 text-sky-200"></i> Siap Memulai Riset Anda Hari Ini?
+                <div class="relative z-10 max-w-2xl mx-auto">
+                    <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-white/[0.08] border border-white/10 text-blue-200 backdrop-blur-md mb-6">
+                        <i class="fa-solid fa-graduation-cap text-blue-400"></i>
+                        <span>Siap Memulai Riset Anda Hari Ini?</span>
                     </span>
-                    <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight mb-6 leading-tight">
+                    <h2 class="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight mb-5 leading-[1.15]">
                         Wujudkan Naskah Ilmiah Berkualitas Tinggi dengan Sahabat Penelitian
                     </h2>
-                    <p class="text-base sm:text-lg text-blue-100 leading-relaxed mb-10">
-                        Bergabunglah dengan ribuan dosen, peneliti, dan mahasiswa pascasarjana yang telah beralih ke cara penulisan naskah yang lebih modern, presisi, dan bebas stres format.
+                    <p class="text-sm sm:text-base text-slate-300 leading-relaxed mb-9">
+                        Dirancang untuk dosen, peneliti, dan mahasiswa pascasarjana yang mengutamakan presisi format, ketepatan sitasi, dan standar publikasi bereputasi.
                     </p>
 
-                    <div class="flex flex-wrap items-center justify-center gap-4">
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3.5">
+                        <a
+                            href="#features"
+                            class="w-full sm:w-auto px-7 py-3.5 rounded-xl font-semibold text-sm sm:text-base text-slate-900 bg-white hover:bg-slate-100 shadow-lg transition-all duration-200 inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                        >
+                            <span>Pelajari Seluruh Fitur</span>
+                            <svg class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                            </svg>
+                        </a>
                         <button
                             type="button"
                             disabled
-                            class="px-7 py-4 rounded-2xl font-bold text-base text-blue-100 bg-white/15 border border-white/30 backdrop-blur-md cursor-not-allowed flex items-center gap-2.5"
+                            class="w-full sm:w-auto px-6 py-3.5 rounded-xl font-medium text-sm sm:text-base text-slate-300 bg-white/[0.06] border border-white/15 backdrop-blur-md cursor-not-allowed inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
                         >
                             <span>Editor Naskah &amp; Panel Riset</span>
-                            <span class="px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide rounded-full bg-amber-400 text-slate-900">Coming Soon</span>
+                            <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-blue-500/20 text-blue-200 border border-blue-400/30">Coming Soon</span>
                         </button>
-                        <a
-                            href="#features"
-                            class="px-6 py-4 rounded-2xl font-semibold text-base text-white border border-white/40 hover:bg-white/10 backdrop-blur-md transition-all duration-200"
-                        >
-                            Pelajari Seluruh Fitur
-                        </a>
                     </div>
                 </div>
             </div>
@@ -1071,9 +1078,9 @@
                         <li><a href="#demo-studio" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Demo Naskah</a></li>
                         <li><a href="#workflow" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Alur Penelitian</a></li>
                         <li><a href="#calculator" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Kesiapan Naskah</a></li>
-                        <li class="flex items-center gap-1.5 text-slate-400 dark:text-slate-500 cursor-not-allowed">
+                        <li class="flex items-center gap-2 text-slate-400 dark:text-slate-500 cursor-not-allowed">
                             <span>Studio Editor</span>
-                            <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                            <span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 dark:bg-white/[0.06] dark:text-slate-400 dark:border-white/10">Coming Soon</span>
                         </li>
                     </ul>
                 </div>
@@ -1109,7 +1116,7 @@
                 <div class="flex items-center gap-6">
                     <span class="inline-flex items-center gap-1.5 text-slate-400 dark:text-slate-500 font-medium cursor-not-allowed">
                         <span>Ruang Kerja Naskah</span>
-                        <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Coming Soon</span>
+                        <span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 dark:bg-white/[0.06] dark:text-slate-400 dark:border-white/10">Coming Soon</span>
                     </span>
                     <span class="text-slate-300 dark:text-slate-700">|</span>
                     <a href="#demo-studio" class="hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors">Simulator Ilmiah</a>
