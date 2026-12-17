@@ -310,7 +310,7 @@ env: ## Buat file .env dari .env.example bila belum ada
 # ==============================================================================
 VPS_HOST    ?= 179.197.253.219
 VPS_USER    ?= root
-VPS_DIR     ?= /opt/sapenelitian
+VPS_DIR     ?= /root/deploy/sahabatpenelitian
 VPS_DOMAIN  ?= sahabatpenelitian.id
 VPS_COMPOSE ?= docker compose -f docker-compose.vps.yml
 
