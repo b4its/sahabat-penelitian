@@ -24,7 +24,7 @@ jobs:
           ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes \
             "${{ secrets.VPS_USER || 'root' }}@${{ secrets.VPS_HOST || '179.197.253.219' }}" << 'EOF'
             set -euo pipefail
-            cd /opt/sapenelitian
+            cd /root/deploy/sahabatpenelitian
             git fetch origin main
             git reset --hard origin/main
             make vps
