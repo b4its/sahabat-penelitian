@@ -65,6 +65,15 @@ help: ## Tampilkan daftar lengkap seluruh perintah yang tersedia
 	@echo "    make dev                    # Jalankan Vite dev server (HMR)"
 	@echo "    make info                   # Tampilkan URL & info port lengkap"
 	@echo ""
+	@echo -e "  $(C_BOLD)Contoh Pemakaian VPS ($(VPS_DOMAIN)):$(C_RESET)"
+	@echo "    make vps                    # Nyalakan & deploy semua container VPS"
+	@echo "    make vps-shell              # Masuk ke interactive terminal PHP container VPS"
+	@echo "    make vps-shell-php          # Masuk ke interactive terminal PHP container VPS"
+	@echo "    make vps-shell-db           # Masuk ke bash container MySQL Database VPS"
+	@echo "    make vps-mysql              # Masuk langsung ke interactive MySQL CLI VPS"
+	@echo "    make vps-dev                # Jalankan Vite dev server (HMR) di VPS"
+	@echo "    make vps-info               # Tampilkan URL domain & info port lengkap VPS"
+	@echo ""
 
 # ==============================================================================
 # LIFECYCLE & CONTAINER MANAGEMENT
@@ -295,3 +304,191 @@ env: ## Buat file .env dari .env.example bila belum ada
 		cp .env.example .env; \
 		echo "$(C_GREEN)✔ File .env dibuat dari .env.example$(C_RESET)"; \
 	fi
+
+# ==============================================================================
+# VPS PRODUCTION DEPLOYMENT & MANAGEMENT (sahabatpenelitian.id)
+# ==============================================================================
+VPS_HOST    ?= 179.197.253.219
+VPS_USER    ?= root
+VPS_DIR     ?= /opt/sapenelitian
+VPS_DOMAIN  ?= sahabatpenelitian.id
+VPS_COMPOSE ?= docker compose -f docker-compose.vps.yml
+
+IS_VPS := $(shell ip addr 2>/dev/null | grep -q "$(VPS_HOST)" && echo 1 || echo 0)
+ifeq ($(INTERACTIVE),1)
+    VPS_DOCKER_EXEC := $(VPS_COMPOSE) exec
+    VPS_SSH         := ssh -t $(VPS_USER)@$(VPS_HOST)
+else
+    VPS_DOCKER_EXEC := $(VPS_COMPOSE) exec -T
+    VPS_SSH         := ssh $(VPS_USER)@$(VPS_HOST)
+endif
+VPS_APP_EXEC := $(VPS_DOCKER_EXEC) -w /var/www/html $(APP_SERVICE)
+
+define run_on_vps
+	@if [ "$(IS_VPS)" = "1" ]; then \
+		$(1); \
+	else \
+		$(VPS_SSH) "cd $(VPS_DIR) && make $@ $(if $(cmd),cmd='$(cmd)',)"; \
+	fi
+endef
+
+.PHONY: vps-ssh
+vps-ssh: ## Masuk ke terminal SSH VPS (Alpine Linux)
+	$(VPS_SSH) "cd $(VPS_DIR) && exec bash -l"
+
+.PHONY: vps-env
+vps-env: ## Buat file .env VPS dari .env.vps.example bila belum ada
+	@if [ ! -f .env ]; then \
+		cp .env.vps.example .env; \
+		echo -e "$(C_GREEN)✔ File .env VPS dibuat dari .env.vps.example$(C_RESET)"; \
+	fi
+
+.PHONY: vps vps-up
+vps: ## Nyalakan & deploy seluruh stack VPS (Docker, assets, migrate, optimize)
+ifeq ($(IS_VPS),1)
+	@$(MAKE) vps-env
+	@echo -e "$(C_CYAN)🚀 Menyalakan & men-deploy stack VPS ($(VPS_DOMAIN))...$(C_RESET)"
+	@mkdir -p storage/framework/{sessions,views,cache} storage/logs bootstrap/cache vendor node_modules public/build
+	@chown -R 1000:1000 .env public storage bootstrap/cache vendor node_modules public/build
+	@chmod -R 775 storage bootstrap/cache
+	$(VPS_COMPOSE) up -d --build
+	$(VPS_APP_EXEC) composer install --no-dev --optimize-autoloader --no-interaction
+	@if grep -q "^APP_KEY=$$" .env; then \
+		$(VPS_APP_EXEC) php artisan key:generate --force; \
+	fi
+	$(VPS_APP_EXEC) npm ci --no-audit --no-fund
+	$(VPS_APP_EXEC) npm run build
+	@$(VPS_APP_EXEC) php artisan storage:link 2>/dev/null || true
+	$(VPS_APP_EXEC) php artisan migrate --force
+	$(VPS_APP_EXEC) php artisan optimize
+	@chown -R 1000:1000 storage bootstrap/cache public/build vendor node_modules 2>/dev/null || true
+	@echo -e "$(C_GREEN)✔ VPS berhasil dijalankan!$(C_RESET)"
+	@echo -e "  • Domain : $(C_BOLD)https://$(VPS_DOMAIN)$(C_RESET)"
+	@echo -e "  • IP VPS : $(C_BOLD)http://$(VPS_HOST)$(C_RESET)"
+else
+	$(VPS_SSH) "cd $(VPS_DIR) && make vps"
+endif
+
+vps-up: vps ## Alias untuk make vps
+
+.PHONY: vps-down
+vps-down: ## Matikan seluruh container VPS (data database & SSL tetap aman)
+	$(call run_on_vps,$(VPS_COMPOSE) down)
+
+.PHONY: vps-restart
+vps-restart: ## Restart seluruh service container VPS
+	$(call run_on_vps,$(VPS_COMPOSE) restart)
+
+.PHONY: vps-ps vps-status
+vps-status: ## Tampilkan status container & port mapping VPS
+	$(call run_on_vps,$(VPS_COMPOSE) ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}")
+
+vps-ps: vps-status ## Alias untuk make vps-status
+
+.PHONY: vps-info
+vps-info: ## Tampilkan URL domain, IP, port, & info versi software VPS
+ifeq ($(IS_VPS),1)
+	@echo ""
+	@echo -e "  $(C_BOLD)$(C_CYAN)📌 INFORMASI VPS HOSTING — $(VPS_DOMAIN)$(C_RESET)"
+	@echo "  ──────────────────────────────────────────────────────────────────"
+	@printf "  %-24s : \033[32m%s\033[0m\n" "Domain Utama" "https://$(VPS_DOMAIN)"
+	@printf "  %-24s : \033[32m%s\033[0m\n" "WWW Domain" "https://www.$(VPS_DOMAIN)"
+	@printf "  %-24s : \033[32m%s\033[0m\n" "IP Publik VPS" "http://$(VPS_HOST)"
+	@printf "  %-24s : \033[32m%s\033[0m\n" "MySQL (Localhost VPS)" "127.0.0.1:$(DB_PORT)"
+	@printf "  %-24s : \033[32m%s\033[0m\n" "phpMyAdmin (Tunnel)" "127.0.0.1:$(PMA_PORT)"
+	@printf "  %-24s : \033[32m%s\033[0m\n" "Redis (Localhost VPS)" "127.0.0.1:$(REDIS_PORT)"
+	@echo "  ──────────────────────────────────────────────────────────────────"
+	@if $(VPS_COMPOSE) ps --status running --services 2>/dev/null | grep -qx "$(APP_SERVICE)"; then \
+		echo -n "    PHP               : "; $(VPS_DOCKER_EXEC) $(APP_SERVICE) php -r "echo PHP_VERSION . PHP_EOL;"; \
+		echo -n "    Laravel           : "; $(VPS_DOCKER_EXEC) $(APP_SERVICE) php artisan --version 2>/dev/null || echo "Tersedia"; \
+		echo -n "    Node.js           : "; $(VPS_DOCKER_EXEC) $(APP_SERVICE) node -v; \
+	else \
+		echo "    (Nyalakan stack dengan 'make vps' untuk melihat rincian versi)"; \
+	fi
+	@echo ""
+else
+	$(VPS_SSH) "cd $(VPS_DIR) && make vps-info"
+endif
+
+.PHONY: vps-shell vps-shell-php
+vps-shell-php: ## Masuk ke interactive terminal PHP container VPS
+	$(call run_on_vps,$(VPS_APP_EXEC) bash)
+
+vps-shell: vps-shell-php ## Alias untuk make vps-shell-php
+
+.PHONY: vps-shell-php-root vps-root
+vps-shell-php-root: ## Masuk ke terminal bash container PHP VPS sebagai ROOT
+	$(call run_on_vps,$(VPS_DOCKER_EXEC) -u 0 -w /var/www/html $(APP_SERVICE) bash)
+
+vps-root: vps-shell-php-root ## Alias untuk make vps-shell-php-root
+
+.PHONY: vps-shell-db
+vps-shell-db: ## Masuk ke bash container MySQL Database VPS
+	$(call run_on_vps,$(VPS_DOCKER_EXEC) db bash)
+
+.PHONY: vps-mysql vps-db-cli
+vps-mysql: ## Masuk langsung ke interactive MySQL CLI VPS
+	$(call run_on_vps,$(VPS_DOCKER_EXEC) db mysql -u$(DB_USERNAME) -p$(DB_PASSWORD) $(DB_DATABASE))
+
+vps-db-cli: vps-mysql ## Alias untuk make vps-mysql
+
+.PHONY: vps-shell-nginx
+vps-shell-nginx: ## Masuk ke shell container Nginx VPS
+	$(call run_on_vps,$(VPS_DOCKER_EXEC) nginx sh)
+
+.PHONY: vps-shell-caddy
+vps-shell-caddy: ## Masuk ke shell container Caddy VPS
+	$(call run_on_vps,$(VPS_DOCKER_EXEC) caddy sh)
+
+.PHONY: vps-shell-redis vps-redis-cli
+vps-shell-redis: ## Masuk ke interactive redis-cli container Redis VPS
+	$(call run_on_vps,$(VPS_DOCKER_EXEC) redis redis-cli)
+
+vps-redis-cli: vps-shell-redis ## Alias untuk make vps-shell-redis
+
+.PHONY: vps-dev
+vps-dev: ## Jalankan Vite dev server (HMR) di container VPS
+	$(call run_on_vps,$(VPS_APP_EXEC) npm run dev -- --host 0.0.0.0 --port 5173)
+
+.PHONY: vps-build-assets
+vps-build-assets: ## Build frontend assets untuk production di VPS
+	$(call run_on_vps,$(VPS_APP_EXEC) npm run build)
+
+.PHONY: vps-artisan
+vps-artisan: ## Jalankan php artisan di VPS (Contoh: make vps-artisan cmd="migrate")
+	$(call run_on_vps,$(VPS_APP_EXEC) php artisan $(cmd))
+
+.PHONY: vps-migrate
+vps-migrate: ## Jalankan migrasi database di VPS
+	$(call run_on_vps,$(VPS_APP_EXEC) php artisan migrate --force)
+
+.PHONY: vps-clear
+vps-clear: ## Bersihkan semua cache Laravel di VPS
+	$(call run_on_vps,$(VPS_APP_EXEC) php artisan optimize:clear)
+
+.PHONY: vps-optimize
+vps-optimize: ## Cache config, route, dan view Laravel di VPS
+	$(call run_on_vps,$(VPS_APP_EXEC) php artisan optimize)
+
+.PHONY: vps-perm
+vps-perm: ## Perbaiki hak akses storage & bootstrap/cache di VPS
+	$(call run_on_vps,$(VPS_DOCKER_EXEC) -u 0 $(APP_SERVICE) chown -R 1000:1000 /var/www/html/storage /var/www/html/bootstrap/cache && $(VPS_DOCKER_EXEC) -u 0 $(APP_SERVICE) chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache)
+
+.PHONY: vps-logs vps-logs-php vps-logs-nginx vps-logs-caddy vps-logs-db vps-logs-redis
+vps-logs: ## Pantau log realtime semua container VPS
+	$(call run_on_vps,$(VPS_COMPOSE) logs -f --tail=100)
+
+vps-logs-php: ## Pantau log container PHP VPS
+	$(call run_on_vps,$(VPS_COMPOSE) logs -f --tail=100 $(APP_SERVICE))
+
+vps-logs-nginx: ## Pantau log container Nginx VPS
+	$(call run_on_vps,$(VPS_COMPOSE) logs -f --tail=100 nginx)
+
+vps-logs-caddy: ## Pantau log container Caddy (SSL/HTTPS) VPS
+	$(call run_on_vps,$(VPS_COMPOSE) logs -f --tail=100 caddy)
+
+vps-logs-db: ## Pantau log container MySQL Database VPS
+	$(call run_on_vps,$(VPS_COMPOSE) logs -f --tail=100 db)
+
+vps-logs-redis: ## Pantau log container Redis VPS
+	$(call run_on_vps,$(VPS_COMPOSE) logs -f --tail=100 redis)
