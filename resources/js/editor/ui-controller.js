@@ -7,6 +7,8 @@
 import { PAPER_DIMENSIONS, MARGIN_PRESETS } from './document-engine.js';
 import { ReviewComments } from './review-comments.js';
 import { WordToolsSuite } from './word-tools-suite.js';
+import { bindCitationLinks, sourceUrl, validateClaim } from './citation-links.js';
+import { bindEvidenceSearch } from './citation-evidence.js';
 
 export class UiController {
     constructor(engine, wordcraftAi) {
@@ -942,29 +944,85 @@ export class UiController {
             });
         });
 
-        // Ribbon and action triggers
-        document.querySelectorAll('[data-action="insert-citation-modal"]').forEach(b => {
-            b.addEventListener('click', () => {
-                this.openModal(modal);
-                switchTab('add');
-            });
-        });
+        bindCitationLinks(this.engine, (message, type) => this.showToast(message, type));
+        const quote = modal.querySelector('#citation-quote');
+        const page = modal.querySelector('#citation-page');
+        const url = modal.querySelector('#citation-passage-url');
+        const evidence = modal.querySelector('#citation-evidence');
+        const selectionLabel = modal.querySelector('#citation-selection');
+        let citationRange = null;
 
-        document.querySelectorAll('[data-action="open-source-manager"]').forEach(b => {
-            b.addEventListener('click', () => {
-                this.openModal(modal);
-                switchTab('manage');
+        const actions = {
+            'insert-citation-modal': 'add',
+            'open-source-manager': 'manage',
+            'open-academic-search': 'search'
+        };
+        for (const [action, tab] of Object.entries(actions)) {
+            document.querySelectorAll('[data-action="' + action + '"]').forEach(button => {
+                button.addEventListener('mousedown', event => event.preventDefault());
+                button.addEventListener('click', () => {
+                    const selection = window.getSelection();
+                    citationRange = this.engine.isEditorFocused() ? selection.getRangeAt(0).cloneRange() : null;
+                    const claim = citationRange?.toString().trim();
+                    selectionLabel.textContent = claim || 'Blok teks klaim di naskah sebelum membuka dialog ini untuk menautkannya.';
+                    evidence.open = Boolean(claim);
+                    quote.value = page.value = url.value = '';
+                    verification.open();
+                    this.openModal(modal);
+                    switchTab(tab);
+                    if (tab === 'search') searchInput?.focus();
+                });
             });
-        });
+        }
 
-        document.querySelectorAll('[data-action="open-academic-search"]').forEach(b => {
-            b.addEventListener('click', () => {
-                this.openModal(modal);
-                switchTab('search');
-                const searchInput = document.getElementById('search-source-query');
-                if (searchInput) setTimeout(() => searchInput.focus(), 100);
+        const insertSource = (source, verified = null) => {
+            const problem = validateClaim(citationRange, this.engine);
+            if (problem) {
+                this.showToast(problem, 'warning');
+                return;
+            }
+            if (verified) {
+                this.engine.insertInTextCitation(source, citationRange, verified);
+                this.closeModal(modal);
+                updateSourceCountUI();
+                this.showToast('Sitasi dan kutipan pendukung disisipkan.');
+                return;
+            }
+            const link = sourceUrl(url.value);
+            if (!page.validity.valid) {
+                evidence.open = true;
+                page.reportValidity();
+                return;
+            }
+            if (url.value.trim() && !link) {
+                evidence.open = true;
+                url.focus();
+                this.showToast('Masukkan URL HTTP atau HTTPS untuk teks lengkap.', 'warning');
+                return;
+            }
+            if ((quote.value.trim() || page.value) && !link && !sourceUrl(source.url) && !sourceUrl(source.doi)) {
+                evidence.open = true;
+                url.focus();
+                this.showToast('Tambahkan DOI atau tautan sumber untuk membuka kutipan.', 'warning');
+                return;
+            }
+            this.engine.insertInTextCitation(source, citationRange, {
+                quote: quote.value.trim(), page: page.value, url: link
             });
-        });
+            this.closeModal(modal);
+            updateSourceCountUI();
+            this.showToast('Sitasi disisipkan.');
+        };
+
+        const verification = bindEvidenceSearch(modal, this.engine, () => citationRange, insertSource);
+        const addEvidenceButton = (button, source) => {
+            const verify = document.createElement('button');
+            verify.type = 'button';
+            verify.className = 'px-2 py-1.5 rounded border border-indigo-400 text-indigo-700 dark:text-indigo-300 font-semibold text-[11px]';
+            verify.textContent = 'Cari bukti dengan AI';
+            verify.addEventListener('click', () => verification.search(source));
+            button.before(verify);
+        };
 
         document.querySelectorAll('[data-action="insert-bibliography-quick"]').forEach(b => {
             b.addEventListener('click', () => {
@@ -1082,13 +1140,11 @@ export class UiController {
                 `;
 
                 const btnCite = card.querySelector('.btn-cite-item');
+                addEvidenceButton(btnCite, item);
                 const btnSave = card.querySelector('.btn-save-item');
 
                 btnCite.addEventListener('click', () => {
-                    this.engine.insertInTextCitation(item);
-                    this.closeModal(modal);
-                    this.showToast(`Sitasi "${item.title.substring(0, 30)}..." berhasil disisipkan di naskah!`);
-                    updateSourceCountUI();
+                    insertSource(item);
                 });
 
                 btnSave.addEventListener('click', () => {
@@ -1126,13 +1182,26 @@ export class UiController {
 
         /* ------------------ Tab 2: Tambah Sumber Manual ------------------ */
         const getManualSourceData = () => {
+            const title = document.getElementById('citation-title');
+            const author = document.getElementById('citation-author');
+            const doi = document.getElementById('citation-doi').value.trim();
+            if (!author.value.trim() || !title.value.trim()) {
+                this.showToast('Isi nama penulis dan judul sumber terlebih dahulu.', 'warning');
+                (author.value.trim() ? title : author).focus();
+                return null;
+            }
+            if (doi && !sourceUrl(doi)) {
+                document.getElementById('citation-doi').focus();
+                this.showToast('Periksa format DOI atau URL sumber.', 'warning');
+                return null;
+            }
             return {
                 id: 'src-' + Date.now(),
                 type: document.getElementById('citation-type')?.value || 'journal',
-                author: document.getElementById('citation-author')?.value.trim() || 'Penulis',
-                year: document.getElementById('citation-year')?.value.trim() || String(new Date().getFullYear()),
-                title: document.getElementById('citation-title')?.value.trim() || 'Judul Referensi',
-                journal: document.getElementById('citation-source')?.value.trim() || 'Jurnal / Penerbit',
+                author: author.value.trim(),
+                year: document.getElementById('citation-year').value.trim() || 'n.d.',
+                title: title.value.trim(),
+                journal: document.getElementById('citation-source').value.trim(),
                 publisher: document.getElementById('citation-source')?.value.trim() || '',
                 volume: document.getElementById('citation-volume')?.value.trim() || '',
                 issue: document.getElementById('citation-issue')?.value.trim() || '',
@@ -1149,14 +1218,15 @@ export class UiController {
             });
         };
 
+        modal.querySelector('#citation-ai-manual').addEventListener('click', () => {
+            const data = getManualSourceData();
+            if (data) verification.search(data);
+        });
         const btnConfirmCitation = document.getElementById('btn-confirm-citation');
         if (btnConfirmCitation) {
             btnConfirmCitation.addEventListener('click', () => {
                 const data = getManualSourceData();
-                this.engine.insertCitation(data.author, data.year, data.title, data.journal);
-                this.closeModal(modal);
-                this.showToast('Sitasi & Entri Daftar Pustaka berhasil disisipkan!');
-                updateSourceCountUI();
+                if (data) insertSource(data);
             });
         }
 
@@ -1164,6 +1234,7 @@ export class UiController {
         if (btnSaveSourceOnly) {
             btnSaveSourceOnly.addEventListener('click', () => {
                 const data = getManualSourceData();
+                if (!data) return;
                 this.engine.addSource(data);
                 clearManualForm();
                 updateSourceCountUI();
@@ -1227,10 +1298,9 @@ export class UiController {
                     </div>
                 `;
 
+                addEvidenceButton(card.querySelector('.btn-manage-cite'), src);
                 card.querySelector('.btn-manage-cite').addEventListener('click', () => {
-                    this.engine.insertInTextCitation(src);
-                    this.closeModal(modal);
-                    this.showToast(`Sitasi "${title.substring(0, 30)}..." berhasil disisipkan di naskah!`);
+                    insertSource(src);
                 });
 
                 card.querySelector('.btn-manage-delete').addEventListener('click', () => {
@@ -1249,7 +1319,7 @@ export class UiController {
 
         if (btnAddSampleSources) {
             btnAddSampleSources.addEventListener('click', () => {
-                this.engine.sources = this.engine.loadSavedSources();
+                for (const sample of this.engine.sampleSources()) this.engine.addSource(sample);
                 this.engine.saveSources();
                 renderManageSources();
                 this.showToast('Sampel sumber referensi ilmiah berhasil dimuat!');
@@ -2197,6 +2267,7 @@ export class UiController {
                         if (data.document?.uuid) {
                             if (typeof window !== 'undefined') {
                                 window.currentDocUuid = data.document.uuid;
+                                window.currentDocVersion = data.document.current_version;
                                 if (window.history && window.location) {
                                     try {
                                         const url = new URL(window.location.href);
@@ -2267,6 +2338,7 @@ export class UiController {
                         this.engine.setFormatBadge('docx');
                         if (typeof window !== 'undefined') {
                             window.currentDocUuid = data.document.uuid;
+                            window.currentDocVersion = data.document.current_version;
                             if (window.history && window.location) {
                                 try {
                                     const url = new URL(window.location.href);
@@ -2291,6 +2363,8 @@ export class UiController {
 
         // Fallback
         this.engine.newBlankDocument();
+        window.currentDocUuid = null;
+        window.currentDocVersion = null;
         this.engine.setTitle(cleanTitle);
         const banner = document.getElementById('new-manuscript-import-banner');
         if (banner) banner.classList.remove('hidden');
@@ -2320,6 +2394,8 @@ export class UiController {
                         const targetContent = data.document.content_html || '<p><br></p>';
                         this.engine.setTitle(targetTitle);
                         this.engine.setContent(targetContent);
+                        window.currentDocUuid = data.document.uuid;
+                        window.currentDocVersion = data.document.current_version;
                         if (typeof window !== 'undefined' && window.history && window.location) {
                             try {
                                 const url = new URL(window.location.href);
@@ -2350,6 +2426,7 @@ export class UiController {
 
     closeModal(modal) {
         if (!modal) return;
+        if (modal.id === 'modal-citation') modal.dispatchEvent(new Event('citation-close'));
         modal.classList.add('hidden');
         modal.classList.remove('flex');
     }
@@ -2407,8 +2484,7 @@ export class UiController {
 
             if (isCtrl && e.key.toLowerCase() === 's') {
                 e.preventDefault();
-                this.engine.saveToLocalStorage();
-                this.showToast('Dokumen tersimpan di penyimpanan lokal!');
+                if (!e.repeat) this.wordToolsSuite.saveDocument();
             } else if (isCtrl && e.key.toLowerCase() === 'o') {
                 e.preventDefault();
                 const modal = document.getElementById('modal-open-file');

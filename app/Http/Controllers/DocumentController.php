@@ -21,6 +21,7 @@ use App\Services\TocService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -942,18 +943,20 @@ HTML;
             'content_html' => ['nullable', 'string'],
         ]);
 
-        $content = $request->input('content_html', '<p>Dokumen baru.</p>');
+        $content = $this->documentService->sanitizeHtml($request->input('content_html') ?? '<p>Dokumen baru.</p>');
         $model = $this->documentModelService->htmlToModel($content, $request->input('title'));
 
-        $doc = Document::create([
-            'title' => $request->input('title'),
-            'content_html' => $content,
-            'model_json' => $model,
-            'current_version' => 1,
-        ]);
+        $doc = DB::transaction(function () use ($request, $content, $model) {
+            $doc = Document::create([
+                'title' => $request->input('title'),
+                'content_html' => $content,
+                'model_json' => $model,
+                'current_version' => 1,
+            ]);
+            $this->collaborationService->createVersionSnapshot($doc, 'System', 'Inisialisasi dokumen baru');
 
-        // Create initial version snapshot
-        $this->collaborationService->createVersionSnapshot($doc, 'System', 'Inisialisasi dokumen baru');
+            return $doc;
+        });
 
         return response()->json([
             'success' => true,
@@ -998,23 +1001,31 @@ HTML;
             'author' => ['nullable', 'string', 'max:100'],
             'summary' => ['nullable', 'string', 'max:255'],
             'content_html' => ['nullable', 'string'],
+            'title' => ['sometimes', 'required', 'string', 'max:255'],
+            'expected_version' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $doc = Document::where('uuid', $uuid)->firstOrFail();
+        $version = DB::transaction(function () use ($request, $uuid) {
+            $doc = Document::where('uuid', $uuid)->lockForUpdate()->firstOrFail();
+            if ($request->filled('expected_version') && $doc->current_version !== $request->integer('expected_version')) {
+                abort(409, 'Versi server sudah berubah. Periksa riwayat sebelum menyimpan kembali.');
+            }
+            if ($request->has('title') || $request->filled('content_html')) {
+                $title = $request->input('title', $doc->title);
+                $content = $this->documentService->sanitizeHtml($request->input('content_html') ?? $doc->content_html ?? '');
+                $doc->update([
+                    'title' => $title,
+                    'content_html' => $content,
+                    'model_json' => $this->documentModelService->htmlToModel($content, $title),
+                ]);
+            }
 
-        if ($request->filled('content_html')) {
-            $content = $request->input('content_html');
-            $doc->update([
-                'content_html' => $content,
-                'model_json' => $this->documentModelService->htmlToModel($content, $doc->title),
-            ]);
-        }
-
-        $version = $this->collaborationService->createVersionSnapshot(
-            $doc,
-            $request->input('author', 'User'),
-            $request->input('summary')
-        );
+            return $this->collaborationService->createVersionSnapshot(
+                $doc,
+                $request->input('author') ?? 'User',
+                $request->input('summary')
+            );
+        });
 
         return response()->json([
             'success' => true,

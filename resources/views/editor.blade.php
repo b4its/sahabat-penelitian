@@ -20,6 +20,7 @@
             } catch (e) {}
         })();
         window.currentDocUuid = @json($activeDoc?->uuid ?? request('doc') ?? null);
+    window.currentDocVersion = @json($activeDoc?->current_version);
     </script>
 
     @fonts
@@ -775,6 +776,10 @@
                 display: none !important;
             }
         }
+        ::highlight(citation-claim) {
+            background-color: #fde68a;
+            color: #422006;
+        }
     </style>
 </head>
 <body class="bg-gray-100 text-gray-800 dark:bg-gray-950 dark:text-gray-100 h-full flex flex-col overflow-hidden select-none">
@@ -1185,7 +1190,7 @@
 
             <!-- Simpan & Ekspor -->
             <div class="flex items-center gap-1.5">
-                <button onclick="window.documentEngine.saveToLocalStorage(); window.uiController.showToast('Tersimpan di lokal!');" class="px-2.5 py-1 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-800 rounded flex items-center gap-1 transition">
+                <button data-action="save-document" class="px-2.5 py-1 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-800 rounded flex items-center gap-1 transition">
                     <svg class="w-4 h-4 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l6-6a1 1 0 00-1.414-1.414l-5.293 5.293-2.293-2.293z"></path></svg>
                     <span>Simpan (Ctrl+S)</span>
                 </button>
@@ -3031,6 +3036,14 @@
             </div>
             <div class="p-6 space-y-2 text-xs">
                 <div class="flex justify-between py-1 border-b border-gray-100 dark:border-gray-800">
+                    <span>Buka tautan sumber</span>
+                    <kbd class="px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-800 font-mono text-[11px]">Ctrl + klik</kbd>
+                </div>
+                <div class="flex justify-between py-1 border-b border-gray-100 dark:border-gray-800">
+                    <span>Lihat kutipan pendukung</span>
+                    <kbd class="px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-800 font-mono text-[11px]">Ctrl + Shift + klik</kbd>
+                </div>
+                <div class="flex justify-between py-1 border-b border-gray-100 dark:border-gray-800">
                     <span>Cetak / Ekspor PDF</span>
                     <kbd class="px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-800 font-mono text-[11px]">Ctrl + P</kbd>
                 </div>
@@ -3302,6 +3315,17 @@
     </div>
 
     <!-- Modal 11: Sitasi & Daftar Pustaka (Microsoft Word References Standard) -->
+    <aside id="citation-preview" hidden aria-live="polite" aria-label="Kutipan pendukung"
+        class="no-print fixed right-4 bottom-14 z-40 w-96 max-w-[calc(100vw-2rem)] max-h-[35vh] overflow-auto rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-900 shadow-lg dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100">
+        <div class="flex items-start justify-between gap-3">
+            <strong class="break-words"></strong>
+            <button type="button" class="text-xs text-indigo-700 dark:text-indigo-300">Tutup</button>
+        </div>
+        <blockquote class="mt-2 leading-relaxed break-words"><mark class="bg-amber-200 text-amber-950"></mark></blockquote>
+        <small id="citation-assessment" class="text-gray-600 dark:text-gray-300"></small>
+        <p class="mt-1 text-xs">Kutipan asli belum dicantumkan untuk sitasi ini.</p>
+    </aside>
+
     <div id="modal-citation" class="editor-modal hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-50 items-center justify-center p-4">
         <div class="bg-white dark:bg-gray-900 rounded-xl shadow-2xl max-w-2xl w-full border border-gray-200 dark:border-gray-800 overflow-hidden flex flex-col max-h-[90vh]">
             <!-- Modal Header -->
@@ -3334,6 +3358,50 @@
 
             <!-- Tab Contents (Scrollable) -->
             <div class="p-5 overflow-y-auto space-y-4 text-xs flex-1">
+                <details id="citation-evidence" class="rounded-lg border border-gray-200 dark:border-gray-700 p-3 text-gray-800 dark:text-gray-200">
+                    <summary class="cursor-pointer font-semibold">Kutipan pendukung klaim</summary>
+                    <p id="citation-selection" class="my-2 max-h-16 overflow-auto break-words text-gray-600 dark:text-gray-300"></p>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label>Provider dan model AI Studio
+                            <select id="citation-provider" class="mt-1 w-full rounded-md border border-gray-300 px-2 py-2 dark:bg-gray-800 dark:border-gray-700">
+                                @forelse($editorProviders as $provider)
+                                    @php($available = $provider->canVerifyCitations())
+                                    <option value="{{ $provider->uuid }}" @disabled(!$available)>{{ $provider->name }} · {{ $provider->active_frontier_model }}{{ $available ? '' : ' (perlu konfigurasi)' }}</option>
+                                @empty
+                                    <option value="">Belum ada provider aktif</option>
+                                @endforelse
+                            </select>
+                        </label>
+                        <label>PDF sumber (opsional)
+                            <input type="file" accept=".pdf,application/pdf" id="citation-pdf" class="mt-1 block w-full file:rounded-md file:bg-gray-100 file:text-gray-900 file:p-2 file:mr-2">
+                        </label>
+                    </div>
+                    <p class="my-2 leading-relaxed text-gray-600 dark:text-gray-300">Pilih Cari bukti dengan AI pada sumber yang diinginkan. Klaim dan teks sumber dikirim ke provider pilihan. Jika dipilih, PDF menggantikan tautan dan disimpan di browser saat sitasi disisipkan. <a href="{{ route('panel.ai-studio.connections') }}" target="_blank" rel="noopener" class="underline">Kelola koneksi AI Studio</a></p>
+                    <div class="flex items-center justify-between gap-2" aria-live="polite">
+                        <span id="citation-ai-status" class="font-semibold break-words"></span>
+                        <button type="button" id="citation-ai-cancel" hidden class="text-indigo-600 dark:text-indigo-300">Batalkan</button>
+                    </div>
+                    <div id="citation-ai-result" hidden class="my-3 space-y-2 leading-relaxed">
+                        <blockquote class="max-h-36 overflow-auto break-words"><mark class="bg-amber-100 text-amber-950"></mark></blockquote>
+                        <p></p>
+                        <small class="block text-gray-600 dark:text-gray-300"></small>
+                        <button type="button" id="citation-ai-apply" class="rounded-md bg-indigo-600 px-3 py-2 font-semibold text-white">Sisipkan sitasi dengan bukti ini</button>
+                    </div>
+                    <label for="citation-quote" class="block mb-1 mt-3 font-medium">Kutipan manual (opsional)</label>
+                    <textarea id="citation-quote" rows="2" maxlength="2000" placeholder="Tempel kalimat asli yang mendukung klaim ini"
+                        class="w-full rounded-md border border-gray-300 px-3 py-2 dark:bg-gray-800 dark:border-gray-700"></textarea>
+                    <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem]">
+                        <label>Tautan teks lengkap
+                            <input id="citation-passage-url" type="url" placeholder="Kosongkan untuk memakai URL atau DOI sumber"
+                                class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 dark:bg-gray-800 dark:border-gray-700">
+                        </label>
+                        <label>Halaman PDF
+                            <input id="citation-page" type="number" min="1" step="1" placeholder="Misal 12"
+                                class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 dark:bg-gray-800 dark:border-gray-700">
+                        </label>
+                    </div>
+                    <p class="mt-2 text-gray-600 dark:text-gray-300">Ctrl + klik membuka sumber. Ctrl + Shift + klik pada klaim atau sitasi membuka bagian yang dirujuk. Untuk PDF, gunakan tautan langsung ke berkas.</p>
+                </details>
                 <!-- Tab 1: Mesin Pencari Online -->
                 <div id="citation-tab-search" class="citation-tab-content space-y-3.5">
                     <div class="bg-indigo-50/60 dark:bg-indigo-950/30 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/50 text-[11px] text-indigo-800 dark:text-indigo-300">
@@ -3438,7 +3506,8 @@
                         Klik <strong>"Sisipkan Sitasi di Kursor"</strong> untuk langsung membuat tanda kutipan di naskah dan mendaftarkannya ke Pengelola Sumber Word.
                     </div>
 
-                    <div class="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+                    <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+                        <button type="button" id="citation-ai-manual" class="px-3 py-2 rounded-md border border-indigo-400 text-indigo-700 dark:text-indigo-300 font-semibold">Cari bukti dengan AI</button>
                         <button type="button" id="btn-save-source-only" class="px-3.5 py-2 text-xs font-medium rounded-md bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 transition cursor-pointer">
                             <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan ke Pengelola Sumber
                         </button>
