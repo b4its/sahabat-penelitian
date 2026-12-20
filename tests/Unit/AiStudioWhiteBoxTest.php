@@ -228,6 +228,8 @@ class AiStudioWhiteBoxTest extends TestCase
      */
     public function test_white_box_service_test_connection_demo_mode(): void
     {
+        Http::fake();
+
         $provider = AiProvider::create([
             'name' => 'Demo Provider',
             'provider' => 'openai',
@@ -240,7 +242,8 @@ class AiStudioWhiteBoxTest extends TestCase
         $result = $this->aiStudioService->testConnection($provider);
 
         $this->assertTrue($result['success']);
-        $this->assertStringContainsString('berhasil diverifikasi', $result['message']);
+        $this->assertStringContainsString('Mode demo', $result['message']);
+        Http::assertNothingSent();
         $this->assertGreaterThan(0, $result['latency_ms']);
 
         $provider->refresh();

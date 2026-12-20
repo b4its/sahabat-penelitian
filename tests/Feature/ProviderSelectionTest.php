@@ -3,26 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\AiProvider;
-use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Tests\TestCase;
 
 class ProviderSelectionTest extends TestCase
 {
-    use LazilyRefreshDatabase;
-
-    public function createApplication()
-    {
-        $app = parent::createApplication();
-
-        $app['config']->set([
-            'database.default' => 'sqlite',
-            'database.connections.sqlite.url' => null,
-            'database.connections.sqlite.database' => ':memory:',
-        ]);
-
-        return $app;
-    }
-
     public function test_selection_list_includes_all_pages_and_inactive_providers_without_secrets(): void
     {
         $providers = collect(range(1, 7))->map(fn ($i) => AiProvider::create([

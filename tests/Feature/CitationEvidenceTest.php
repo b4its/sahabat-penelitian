@@ -2,10 +2,7 @@
 
 use App\Models\AiProvider;
 use App\Services\CitationSourceReader;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Http::preventStrayRequests();
