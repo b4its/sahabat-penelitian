@@ -15,6 +15,7 @@
  */
 
 import { DocxImporter } from './docx-importer.js';
+import { placeCitation, sourceUrl } from './citation-links.js';
 import katex from 'katex';
 
 export const PAPER_DIMENSIONS = {
@@ -4492,10 +4493,14 @@ export class DocumentEngine {
             const raw = localStorage.getItem('velscribe_citation_sources');
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                if (Array.isArray(parsed)) return parsed;
             }
         } catch (e) {}
 
+        return [];
+    }
+
+    sampleSources() {
         return [
             {
                 id: 'src-sugiyono-2024',
@@ -4579,9 +4584,18 @@ export class DocumentEngine {
             url: source.url || ''
         };
 
-        const existingIdx = this.sources.findIndex(s => s.id === normalized.id || (s.title.toLowerCase() === normalized.title.toLowerCase() && s.author.toLowerCase() === normalized.author.toLowerCase()));
+        const existingIdx = this.sources.findIndex(s => s.id === normalized.id || (
+            s.title.toLowerCase() === normalized.title.toLowerCase() &&
+            s.author.toLowerCase() === normalized.author.toLowerCase() &&
+            String(s.year) === normalized.year
+        ));
         if (existingIdx >= 0) {
-            this.sources[existingIdx] = { ...this.sources[existingIdx], ...normalized };
+            const existing = this.sources[existingIdx];
+            this.sources[existingIdx] = {
+                ...existing, ...normalized, id: existing.id,
+                url: normalized.url || existing.url,
+                doi: normalized.doi || existing.doi
+            };
             this.saveSources();
             return this.sources[existingIdx];
         }
@@ -4734,7 +4748,7 @@ export class DocumentEngine {
         }
     }
 
-    insertInTextCitation(sourceOrData) {
+    insertInTextCitation(sourceOrData, range = null, evidence = {}) {
         let source = sourceOrData;
         if (typeof sourceOrData === 'string') {
             source = this.getSource(sourceOrData);
@@ -4762,14 +4776,18 @@ export class DocumentEngine {
         }
 
         const citationText = this.formatCitationInText(source, style, index);
-        const safeTitle = this.escapeHtml(source.title || '');
-        const safeAuthor = this.escapeHtml(source.author || '');
-
-        const citationHtml = `<span class="citation-mark inline-block font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/40 px-1 py-0.5 rounded cursor-pointer select-none hover:underline" data-source-id="${this.escapeHtml(source.id)}" data-author="${safeAuthor}" data-year="${this.escapeHtml(source.year)}" contenteditable="false" title="Sitasi: ${safeTitle} (${source.year}) - Klik untuk opsi sitasi">${this.escapeHtml(citationText)}</span>&nbsp;`;
-
-        this.insertAtCursor(citationHtml);
+        const mark = document.createElement('span');
+        mark.className = 'citation-mark inline-block font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/40 px-1 py-0.5 rounded cursor-pointer select-none hover:underline';
+        mark.contentEditable = 'false';
+        mark.textContent = citationText;
+        mark.dataset.sourceId = source.id;
+        mark.dataset.author = source.author;
+        mark.dataset.year = source.year;
+        mark.dataset.sourceTitle = source.title;
+        mark.dataset.sourceUrl = sourceUrl(source.url) || sourceUrl(source.doi);
+        mark.title = source.title + ' (' + source.year + ')\nCtrl + klik untuk membuka sumber\nCtrl + Shift + klik untuk melihat kutipan pendukung';
+        placeCitation(this, mark, range, evidence);
         this.updateBibliography();
-        this.handleInput();
     }
 
     insertCitation(author, year, title, source) {
@@ -4794,7 +4812,9 @@ export class DocumentEngine {
         style = (style || this.citationStyle || 'apa').toLowerCase();
         heading = (heading || 'DAFTAR PUSTAKA').trim().toUpperCase();
 
-        const sources = this.getSources();
+        const container = this.pagesWrapper || this.editorEl || document;
+        const citedIds = new Set(Array.from(container.querySelectorAll('.citation-mark'), mark => mark.dataset.sourceId));
+        const sources = this.getSources().filter(source => citedIds.has(source.id));
         let sorted = [...sources];
 
         if (['ieee', 'vancouver'].includes(style)) {

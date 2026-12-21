@@ -11,6 +11,15 @@ class AiProvider extends Model
 {
     use HasFactory;
 
+    public function canVerifyCitations(): bool
+    {
+        $key = (string) $this->api_key;
+
+        return $this->active_frontier_model && $this->base_url
+            && ! str_contains($key, '-demo-') && ! str_contains($key, '-test-')
+            && ($key !== '' || in_array($this->provider, ['ollama', 'custom'], true));
+    }
+
     protected $fillable = [
         'uuid',
         'name',

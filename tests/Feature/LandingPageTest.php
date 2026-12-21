@@ -102,10 +102,9 @@ class LandingPageTest extends TestCase
         $response->assertSee('faq-toggle', false);
         $response->assertSee('faq-content', false);
 
-        // 4. Editor & Panel Riset marked as Coming Soon without direct navigation links
-        $response->assertDontSee('href="' . url('/editor') . '"', false);
-        $response->assertDontSee('href="' . route('panel.dashboard') . '"', false);
-        $response->assertSee('Coming Soon', false);
+        $response->assertSee('href="' . route('editor.index') . '"', false);
+        $response->assertSee('href="' . route('panel.dashboard') . '"', false);
+        $response->assertDontSee('Coming Soon', false);
     }
 
     /**

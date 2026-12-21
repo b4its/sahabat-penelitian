@@ -201,13 +201,8 @@
                 <a href="#faq" class="px-3 py-2 rounded-lg whitespace-nowrap hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/[0.06] transition-colors">
                     FAQ
                 </a>
-                <span class="px-3 py-2 rounded-lg text-slate-400 dark:text-slate-500 font-medium flex items-center gap-1.5 whitespace-nowrap cursor-not-allowed select-none" title="Panel Riset masih dalam tahap pengembangan (Coming Soon)">
-                    <span>Panel Riset</span>
-                    <span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 dark:bg-white/[0.06] dark:text-slate-400 dark:border-white/10 whitespace-nowrap">Coming Soon</span>
-                </span>
-            </nav>
-
-            <!-- Right Controls: Theme Switcher + Coming Soon Status + Mobile Toggle -->
+                <a href="{{ route('panel.dashboard') }}" class="px-3 py-2 rounded-lg whitespace-nowrap hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/[0.06] transition-colors">Panel Riset</a>
+                </nav>
             <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
                 <!-- Theme Switch Toggle Button -->
                 <button
@@ -225,20 +220,14 @@
                     </svg>
                 </button>
 
-                <!-- Editor Naskah Coming Soon Pill -->
-                <button
-                    type="button"
-                    disabled
-                    title="Editor Naskah masih Coming Soon"
-                    class="relative inline-flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl font-medium text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 bg-slate-100/90 dark:bg-white/[0.04] border border-slate-200/90 dark:border-white/10 cursor-not-allowed whitespace-nowrap shrink-0"
+                <a href="{{ route('editor.index') }}" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl font-semibold text-xs sm:text-sm bg-blue-600 hover:bg-blue-700 text-white">
                 >
                     <svg class="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
                     <span class="hidden sm:inline">Editor Naskah</span>
                     <span class="inline sm:hidden">Editor</span>
-                    <span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-blue-50 text-blue-600 border border-blue-200/70 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-400/20 whitespace-nowrap">Soon</span>
-                </button>
+                    </a>
 
                 <!-- Mobile & Tablet Navigation Menu Toggle Button -->
                 <button
@@ -273,13 +262,9 @@
             <a href="#faq" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
                 <i class="fa-solid fa-circle-question mr-2 text-blue-500"></i> FAQ
             </a>
-            <div class="px-3 py-2.5 rounded-xl text-slate-400 dark:text-slate-500 font-medium flex items-center justify-between cursor-not-allowed select-none">
-                <span class="flex items-center gap-2">
-                    <i class="fa-solid fa-table-columns"></i>
-                    <span>Panel Riset</span>
-                </span>
-                <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 dark:bg-white/[0.06] dark:text-slate-400 dark:border-white/10">Coming Soon</span>
-            </div>
+            <a href="{{ route('panel.dashboard') }}" onclick="toggleLandingMobileMenu(false)" class="block px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                <i class="fa-solid fa-table-columns"></i> Panel Riset
+            </a>
         </div>
     </header>
 
@@ -314,17 +299,12 @@
                     <span>Coba Demo Interaktif</span>
                 </a>
 
-                <button
-                    type="button"
-                    disabled
-                    class="w-full sm:w-auto px-6 py-3.5 rounded-xl font-medium text-sm sm:text-base text-slate-500 dark:text-slate-400 bg-white/80 dark:bg-white/[0.04] border border-slate-200/90 dark:border-white/10 shadow-xs cursor-not-allowed inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
-                >
+                <a href="{{ route('editor.index') }}" class="w-full sm:w-auto px-6 py-3.5 rounded-xl font-medium text-sm sm:text-base text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-700 inline-flex items-center justify-center gap-2 hover:bg-blue-50 dark:hover:bg-blue-950">
                     <svg class="w-4 h-4 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                     </svg>
                     <span>Editor Naskah</span>
-                    <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-blue-50 text-blue-600 border border-blue-200/70 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-400/20">Coming Soon</span>
-                </button>
+                    </a>
             </div>
 
             <!-- Trust Chips Strip -->
@@ -459,10 +439,7 @@
                             <span>Standar Format: <strong>A4 Portrait</strong></span>
                         </div>
                         <div>
-                            <span class="font-medium text-slate-500 dark:text-slate-400 inline-flex items-center gap-2 whitespace-nowrap">
-                                <span>Editor Penuh &amp; Panel Riset</span>
-                                <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-blue-50 text-blue-600 border border-blue-200/70 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-400/20">Coming Soon</span>
-                            </span>
+                            <div class="flex flex-wrap gap-4"><a href="{{ route('panel.dashboard') }}" class="font-semibold text-blue-700 dark:text-blue-300 hover:underline">Panel Riset</a><a href="{{ route('editor.index') }}" class="font-semibold text-blue-700 dark:text-blue-300 hover:underline">Editor Naskah</a></div>
                         </div>
                     </div>
                 </div>
@@ -576,7 +553,6 @@
                     <span class="inline-block text-xs font-semibold text-blue-600 dark:text-blue-400">Snapshot Non-Destruktif →</span>
                 </div>
 
-                <!-- Feature 5: Editor Naskah & Panel Riset (Coming Soon) -->
                 <div class="glass-card rounded-3xl p-8 border border-slate-200/90 dark:border-white/[0.08] shadow-sm hover:border-blue-400/60 dark:hover:border-blue-500/40 transition-all duration-300 relative overflow-hidden group flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-5">
@@ -585,18 +561,15 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                 </svg>
                             </div>
-                            <span class="px-2.5 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-400/20 whitespace-nowrap">
-                                Coming Soon
-                            </span>
-                        </div>
+                            </div>
                         <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
                             Editor Naskah &amp; Panel Riset Terpadu
                         </h3>
                         <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
-                            Ruang kerja penulisan A4 penuh beserta Panel Riset untuk manajemen draf, outline bab, dan progres publikasi ilmiah saat ini sedang dalam tahap penyempurnaan akhir.
+                            Tulis naskah dengan tata letak A4 di editor. Buka Panel Riset untuk mencari, mengelola, atau melanjutkan draf.
                         </p>
                     </div>
-                    <span class="inline-block text-xs font-semibold text-slate-500 dark:text-slate-400">Segera Hadir — Coming Soon</span>
+                    <div class="flex flex-wrap gap-4"><a href="{{ route('panel.dashboard') }}" class="font-semibold text-blue-700 dark:text-blue-300 hover:underline">Panel Riset</a><a href="{{ route('editor.index') }}" class="font-semibold text-blue-700 dark:text-blue-300 hover:underline">Editor Naskah</a></div>
                 </div>
 
                 <!-- Feature 6: Full-Width Card (PUEBI, Audit Aksesibilitas & Mail Merge) -->
@@ -724,10 +697,7 @@
                                 Naskah hampir tuntas! Tambahkan sitasi terkini dari jurnal 5 tahun terakhir untuk memperkuat kebaruan hasil penelitian Anda.
                             </p>
 
-                            <button type="button" disabled class="w-full py-2.5 px-4 rounded-xl font-semibold text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 cursor-not-allowed flex items-center justify-center gap-2 whitespace-nowrap">
-                                <span>Editor Xishie Studio</span>
-                                <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-blue-50 text-blue-600 border border-blue-200/70 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-400/20">Coming Soon</span>
-                            </button>
+                            <a href="{{ route('editor.index') }}" class="block w-full py-2.5 px-4 rounded-xl font-semibold text-xs text-white bg-blue-600 hover:bg-blue-700">Buka Editor Naskah</a>
                         </div>
 
                     </div>
@@ -938,14 +908,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                             </svg>
                         </a>
-                        <button
-                            type="button"
-                            disabled
-                            class="w-full sm:w-auto px-6 py-3.5 rounded-xl font-medium text-sm sm:text-base text-slate-300 bg-white/[0.06] border border-white/15 backdrop-blur-md cursor-not-allowed inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
-                        >
-                            <span>Editor Naskah &amp; Panel Riset</span>
-                            <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-blue-500/20 text-blue-200 border border-blue-400/30">Coming Soon</span>
-                        </button>
+                        <a href="{{ route('panel.dashboard') }}" class="w-full sm:w-auto px-6 py-3.5 rounded-xl font-semibold text-sm sm:text-base text-white bg-white/10 border border-white/25 hover:bg-white/20">Buka Panel Riset</a>
                     </div>
                 </div>
             </div>
@@ -986,10 +949,7 @@
                         <li><a href="#demo-studio" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Demo Naskah</a></li>
                         <li><a href="#workflow" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Alur Penelitian</a></li>
                         <li><a href="#calculator" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Kesiapan Naskah</a></li>
-                        <li class="flex items-center gap-2 text-slate-400 dark:text-slate-500 cursor-not-allowed">
-                            <span>Studio Editor</span>
-                            <span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 dark:bg-white/[0.06] dark:text-slate-400 dark:border-white/10">Coming Soon</span>
-                        </li>
+                        <li><a href="{{ route('editor.index') }}" class="hover:text-blue-600 dark:hover:text-blue-400">Studio Editor</a></li>
                     </ul>
                 </div>
 
@@ -1022,10 +982,7 @@
             <div class="pt-8 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
                 <p>© {{ date('Y') }} Sahabat Penelitian — Seluruh Hak Cipta Dilindungi.</p>
                 <div class="flex items-center gap-6">
-                    <span class="inline-flex items-center gap-1.5 text-slate-400 dark:text-slate-500 font-medium cursor-not-allowed">
-                        <span>Ruang Kerja Naskah</span>
-                        <span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 dark:bg-white/[0.06] dark:text-slate-400 dark:border-white/10">Coming Soon</span>
-                    </span>
+                    <a href="{{ route('panel.dashboard') }}" class="hover:text-blue-600 dark:hover:text-blue-400">Panel Riset</a>
                     <span class="text-slate-300 dark:text-slate-700">|</span>
                     <a href="#demo-studio" class="hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors">Simulator Ilmiah</a>
                 </div>
@@ -1224,14 +1181,15 @@
                 }
 
                 if (statusBadge && adviceText) {
-                    if (currentScore >= 90) {
-                        statusBadge.textContent = 'Naskah Sangat Matang — Siap Submit ke Redaksi';
+                    const remaining = Array.from(readinessCheckboxes).filter(item => !item.checked).length;
+                    if (currentScore === 100 && remaining === 0) {
+                        statusBadge.textContent = 'Daftar periksa lengkap';
                         statusBadge.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 mb-3';
-                        adviceText.textContent = 'Luar biasa! Seluruh elemen metodologi, sitasi, dan struktur naskah telah lengkap sesuai standar publikasi.';
+                        adviceText.textContent = 'Seluruh elemen dalam daftar periksa sudah lengkap.';
                     } else if (currentScore >= 60) {
-                        statusBadge.textContent = 'Siap Review Internal Pembimbing';
+                        statusBadge.textContent = currentScore >= 90 ? 'Hampir lengkap' : 'Siap ditinjau pembimbing';
                         statusBadge.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 mb-3';
-                        adviceText.textContent = 'Naskah sudah memiliki pondasi kuat. Tambahkan sitasi terkini dari jurnal 5 tahun terakhir untuk memperkuat kebaruan hasil penelitian Anda.';
+                        adviceText.textContent = 'Masih ada ' + remaining + ' elemen yang belum dicentang. Periksa kembali naskah sebelum mengirimkannya.';
                     } else {
                         statusBadge.textContent = 'Tahap Draf Awal — Perlu Penyempurnaan';
                         statusBadge.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 mb-3';

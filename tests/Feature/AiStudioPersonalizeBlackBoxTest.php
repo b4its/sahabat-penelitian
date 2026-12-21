@@ -35,8 +35,7 @@ test('black-box: ai provider personalize page renders searchable provider select
 });
 
 test('black-box: ai provider personalize page displays registered models and both job selectors', function () {
-    $provider = AiProvider::active()->first();
-    expect($provider)->not->toBeNull();
+    $provider = AiProvider::factory()->create();
 
     $response = $this->get('/panel/ai-studio/personalize?provider='.$provider->uuid);
 
@@ -120,8 +119,7 @@ test('black-box: save personalize validates required inputs with 422', function 
 });
 
 test('black-box: api provider models endpoint returns json with models and active roles', function () {
-    $provider = AiProvider::active()->first();
-    expect($provider)->not->toBeNull();
+    $provider = AiProvider::factory()->create();
 
     $response = $this->getJson('/panel/ai-studio/providers/'.$provider->uuid.'/models');
 
@@ -149,8 +147,7 @@ test('black-box: panel sidebar contains Personalisasi Model navigation link', fu
 });
 
 test('black-box: transparency matrix renders all five workflow rows with allocation characteristics and transparency reasons', function () {
-    $provider = AiProvider::active()->first();
-    expect($provider)->not->toBeNull();
+    $provider = AiProvider::factory()->create();
 
     $response = $this->get('/panel/ai-studio/personalize?provider='.$provider->uuid);
 
@@ -183,8 +180,7 @@ test('black-box: transparency matrix renders all five workflow rows with allocat
 });
 
 test('black-box: personalize page renders prompt blueprint elements and system prompt inputs', function () {
-    $provider = AiProvider::active()->first();
-    expect($provider)->not->toBeNull();
+    $provider = AiProvider::factory()->create();
 
     $response = $this->get('/panel/ai-studio/personalize?provider='.$provider->uuid);
 
@@ -228,8 +224,7 @@ test('black-box: user can persist custom system prompts for frontier and worker 
 });
 
 test('black-box: personalize page renders editable blueprint textareas, save, reset, and test controls for all flows', function () {
-    $provider = AiProvider::active()->first();
-    expect($provider)->not->toBeNull();
+    $provider = AiProvider::factory()->create();
 
     $response = $this->get('/panel/ai-studio/personalize?provider='.$provider->uuid);
 

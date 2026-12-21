@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AiStudioController;
+use App\Http\Controllers\CitationEvidenceController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\PanelController;
 use Illuminate\Support\Facades\Route;
@@ -68,6 +69,8 @@ Route::prefix('api/documents')->name('documents.')->group(function () {
     Route::post('/export', [DocumentController::class, 'export'])->name('export');
     Route::post('/ai-assistant', [DocumentController::class, 'aiAssistant'])->name('ai-assistant');
     Route::post('/search-sources', [DocumentController::class, 'searchSources'])->name('search-sources');
+    Route::post('/citation-source', [CitationEvidenceController::class, 'source'])->middleware('throttle:20,1')->name('citation-source');
+    Route::post('/citation-evidence', [CitationEvidenceController::class, 'verify'])->middleware('throttle:60,1')->name('citation-evidence');
     Route::post('/format-bibliography', [DocumentController::class, 'formatBibliography'])->name('format-bibliography');
     Route::post('/generate-toc', [DocumentController::class, 'generateToc'])->name('generate-toc');
     Route::post('/update-toc', [DocumentController::class, 'updateToc'])->name('update-toc');

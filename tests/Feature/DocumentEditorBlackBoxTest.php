@@ -1936,8 +1936,7 @@ test('black-box: api documents ai-providers endpoint returns active provider lis
 });
 
 test('black-box: xishie studio ai assistant processes request with selected provider uuid and returns attribution', function () {
-    $provider = AiProvider::active()->first();
-    expect($provider)->not->toBeNull();
+    $provider = AiProvider::factory()->create();
 
     $response = $this->postJson('/api/documents/ai-assistant', [
         'action' => 'continue',

@@ -320,8 +320,7 @@ class AiStudioService
         $apiKey = (string) $provider->api_key;
         $driver = $provider->provider;
 
-        // In test mode or when key is dummy/demo
-        $isDemoKey = str_contains($apiKey, 'demo') || str_contains($apiKey, 'test') || (app()->environment('testing') && ! Http::isFaking() && ! str_contains((string) $provider->base_url, 'localhost') && ! str_contains((string) $provider->base_url, '127.0.0.1'));
+        $isDemoKey = str_contains($apiKey, '-demo-') || str_contains($apiKey, '-test-');
 
         if ($isDemoKey) {
             $provider->update([
@@ -331,7 +330,7 @@ class AiStudioService
 
             return [
                 'success' => true,
-                'message' => "Koneksi ke {$provider->name} berhasil diverifikasi (Status: Siap Pakai).",
+                'message' => "Mode demo {$provider->name}. Gunakan kunci API aktif untuk memverifikasi koneksi.",
                 'latency_ms' => 42,
             ];
         }

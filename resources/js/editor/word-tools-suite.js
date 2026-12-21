@@ -14,13 +14,13 @@ export class WordToolsSuite {
         this.engine = engine;
         this.uiController = uiController;
         this.isTrackChangesActive = false;
-        this.serverDocUuid = (typeof localStorage !== 'undefined')
-            ? (localStorage.getItem('velscribe_server_doc_uuid') || null)
-            : null;
+        this.creatingDocument = null;
+        this.saving = false;
         this.isLocked = false;
     }
 
     bind() {
+        document.querySelector('[data-action="save-document"]')?.addEventListener('click', () => this.saveDocument());
         this.bindTrackChanges();
         this.bindCompareModal();
         this.bindAccessibilityModal();
@@ -387,15 +387,8 @@ export class WordToolsSuite {
                 createSnapshotBtn.disabled = true;
                 createSnapshotBtn.textContent = 'Menyimpan...';
                 try {
-                    const content = this.engine.getContent();
-                    const data = await this.apiPost(`/api/documents/server/${this.serverDocUuid}/versions`, {
-                        content,
-                        change_summary: note || 'Snapshot berkala pengguna',
-                        user_name: 'Penulis Naskah',
-                    });
-                    if (data.success || data.status === 'success') {
+                    if (await this.saveDocument(note || 'Snapshot berkala pengguna')) {
                         if (noteInput) noteInput.value = '';
-                        this.uiController?.showToast?.(`Snapshot Versi ${data.version.version_number} berhasil disimpan.`);
                         this.loadVersionList();
                     }
                 } catch (e) {
@@ -409,26 +402,69 @@ export class WordToolsSuite {
         }
     }
 
+    get serverDocUuid() {
+        return window.currentDocUuid || null;
+    }
+
+    async saveDocument(summary = 'Simpan naskah') {
+        if (this.saving || this.engine.isChunkLoading || this.isLocked) {
+            this.uiController.showToast('Dokumen sedang diproses atau terkunci.', 'warning');
+            return false;
+        }
+        this.saving = true;
+        const uuid = this.serverDocUuid;
+        const content = this.engine.getContent() || '<p><br></p>';
+        const title = this.engine.getTitle().trim() || 'Dokumen Tanpa Judul';
+        this.engine.saveToLocalStorage();
+        try {
+            if (!uuid) {
+                await this.ensureServerDocument();
+                if (!this.serverDocUuid) throw new Error();
+            } else {
+                const data = await this.apiPost(`/api/documents/server/${uuid}/versions`, {
+                    title, content_html: content, summary, author: 'Penulis Naskah',
+                    expected_version: window.currentDocVersion
+                });
+                if (this.serverDocUuid !== uuid) return false;
+                if (!data.success) {
+                    this.uiController.showToast(data.message || 'Gagal menyimpan ke server.', 'warning');
+                    return false;
+                }
+                window.currentDocVersion = data.version.version_number;
+            }
+            const label = 'Tersimpan di server · versi ' + window.currentDocVersion;
+            this.uiController.showToast(label);
+            if (this.engine.getContent() === content && this.engine.getTitle() === title) {
+                this.engine.onSaveStateChange(label);
+            }
+            return true;
+        } catch {
+            this.uiController.showToast('Simpan ke server gagal. Periksa koneksi lalu coba lagi.', 'warning');
+            return false;
+        } finally {
+            this.saving = false;
+        }
+    }
+
     async ensureServerDocument() {
         if (this.serverDocUuid) return;
-
-        try {
-            const title = this.engine.getTitle() || 'Dokumen VelScribe.docx';
-            const content = this.engine.getContent();
-            const data = await this.apiPost('/api/documents/server/create', {
-                title,
-                content,
-                owner_email: 'penulis@velscribe.local',
-            });
-            if ((data.success || data.status === 'success') && data.document) {
-                this.serverDocUuid = data.document.uuid;
-                if (typeof localStorage !== 'undefined') {
-                    localStorage.setItem('velscribe_server_doc_uuid', this.serverDocUuid);
-                }
-            }
-        } catch (e) {
-            console.error('Error creating server document:', e);
-        }
+        if (this.creatingDocument) return this.creatingDocument;
+        this.creatingDocument = this.apiPost('/api/documents/server/create', {
+            title: this.engine.getTitle().trim() || 'Dokumen Tanpa Judul',
+            content_html: this.engine.getContent() || '<p><br></p>'
+        }).then(data => {
+            if (!data.success || this.serverDocUuid) return;
+            window.currentDocUuid = data.document.uuid;
+            window.currentDocVersion = data.document.current_version;
+            const url = new URL(window.location.href);
+            url.searchParams.set('doc', data.document.uuid);
+            window.history.replaceState({}, '', url);
+        }).catch(() => {
+            this.uiController.showToast('Gagal membuat dokumen di server.', 'warning');
+        }).finally(() => {
+            this.creatingDocument = null;
+        });
+        return this.creatingDocument;
     }
 
     async loadVersionList() {
@@ -478,11 +514,13 @@ export class WordToolsSuite {
             const data = await this.apiPost(`/api/documents/server/${this.serverDocUuid}/versions/${versionNum}/restore`, {
                 user_email: 'penulis@velscribe.local',
             });
-            if ((data.success || data.status === 'success') && data.version) {
-                this.engine.setContent(data.version.content);
+            if (data.success && data.restored_version) {
+                window.currentDocVersion = data.restored_version.version_number;
+                this.engine.setTitle(data.restored_version.title);
+                this.engine.setContent(data.restored_version.content_html);
                 this.engine.handleInput();
                 this.uiController?.closeModal?.(document.getElementById('modal-version-history'));
-                this.uiController?.showToast?.(`Versi #${versionNum} dipulihkan (dibuat sebagai Versi #${data.version.version_number}).`);
+                this.uiController?.showToast?.(`Versi #${versionNum} dipulihkan (dibuat sebagai Versi #${window.currentDocVersion}).`);
             }
         } catch (e) {
             console.error('Error restoring version:', e);
