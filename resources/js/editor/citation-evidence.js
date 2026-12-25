@@ -1,5 +1,5 @@
 import { sourceUrl, validateClaim } from './citation-links.js';
-import { saveCitationPdf } from './citation-files.js';
+import { bindPdfPicker } from './citation-picker.js';
 
 const labels = {
     supported: 'Didukung sepenuhnya',
@@ -28,7 +28,7 @@ async function post(path, data, signal) {
     return response;
 }
 
-async function readSource(file, url, signal) {
+export async function readSource(file, url, signal) {
     if (!file) {
         if (!url) throw new Error('Isi DOI, tautan teks lengkap, atau pilih PDF.');
         const response = await post('citation-source', { url }, signal);
@@ -63,9 +63,10 @@ export function passageBatches(passages) {
     return batches;
 }
 
-async function findEvidence(claim, provider, passages, signal, progress) {
+export async function findEvidence(claim, provider, passages, signal, progress) {
     const batches = passageBatches(passages);
     let partial;
+    let support;
     for (const [index, batch] of batches.entries()) {
         progress('Memeriksa bagian ' + (index + 1) + ' dari ' + batches.length + '…');
         const response = await post('citation-evidence', {
@@ -81,13 +82,15 @@ async function findEvidence(claim, provider, passages, signal, progress) {
             match.section, match.page && 'Halaman ' + match.page, 'Paragraf ' + match.paragraph
         ].filter(Boolean).join(' · ');
         const result = { ...answer, page: match.page || '', location };
-        if (answer.status !== 'partial') return result;
-        partial ??= result;
+        if (answer.status === 'contradicted') return result;
+        if (answer.status === 'supported') support ??= result;
+        else partial ??= result;
     }
-    return partial || { status: 'not_found' };
+    return support || partial || { status: 'not_found' };
 }
 
 export function bindEvidenceSearch(modal, engine, getRange, insertSource) {
+    const picker = bindPdfPicker(modal);
     const details = modal.querySelector('#citation-evidence');
     const provider = modal.querySelector('#citation-provider');
     const file = modal.querySelector('#citation-pdf');
@@ -110,7 +113,7 @@ export function bindEvidenceSearch(modal, engine, getRange, insertSource) {
     }
 
     modal.addEventListener('input', event => {
-        if (event.target.closest('#citation-evidence, #citation-tab-add')) reset();
+        if (!event.target.closest('#pdf-picker') && event.target.closest('#citation-evidence, #citation-tab-add')) reset();
     });
     modal.addEventListener('citation-close', reset);
     cancel.addEventListener('click', reset);
@@ -137,7 +140,7 @@ export function bindEvidenceSearch(modal, engine, getRange, insertSource) {
         cancel.hidden = false;
         status.textContent = 'Membaca sumber…';
         try {
-            const article = await readSource(pdf, pdf ? '' : address, signal);
+            const article = await (pdf ? picker.read() : readSource(null, address, signal));
             signal.throwIfAborted();
             const answer = await findEvidence(claim, provider.value, article.passages, signal, text => {
                 status.textContent = text;
@@ -157,7 +160,7 @@ export function bindEvidenceSearch(modal, engine, getRange, insertSource) {
             pending = { source, claim, pdf, answer, url: article.url };
             result.scrollIntoView({ block: 'nearest' });
         } catch (error) {
-            if (!signal.aborted) status.textContent = error.message;
+            if (!signal.aborted) status.textContent = error.message + (pdf ? ' Pilih paragraf PDF secara manual di atas.' : '');
         } finally {
             if (!signal.aborted) cancel.hidden = true;
         }
@@ -168,15 +171,15 @@ export function bindEvidenceSearch(modal, engine, getRange, insertSource) {
         if (!match || apply.disabled || match.answer.status === 'contradicted') return;
         apply.disabled = true;
         try {
-            const pdfId = match.pdf ? await saveCitationPdf(match.pdf) : '';
-            if (match !== pending) return;
+            const pdfId = match.pdf ? await picker.save() : '';
+            if (pdfId === null || match !== pending) return;
             if (getRange()?.toString().trim() !== match.claim) {
                 status.textContent = 'Teks klaim berubah. Jalankan pemeriksaan ulang.';
                 return;
             }
             const { quote, page, status: verdict, location, model, provider } = match.answer;
             insertSource(match.source, {
-                quote, page, pdfId, url: match.url,
+                quote, page, pdfId, url: match.url, verdict, reason: match.answer.reason,
                 assessment: [labels[verdict], location, provider, model].join(' · ')
             });
         } catch {
@@ -188,6 +191,7 @@ export function bindEvidenceSearch(modal, engine, getRange, insertSource) {
 
     return {
         search,
+        savePdf: picker.save,
         open() {
             reset();
             file.value = '';

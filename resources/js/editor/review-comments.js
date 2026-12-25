@@ -103,6 +103,11 @@ export class ReviewComments {
     bind() {
         if (!this.panel || !this.list || !this.input) return;
         const open = () => {
+            this.pendingRange = this.engine.rememberRange?.() || this.pendingRange;
+            const label = document.querySelector('label[for="review-comment-input"]');
+            if (label) label.textContent = this.pendingRange?.toString().trim()
+                ? 'Komentar untuk "' + this.pendingRange.toString().slice(0, 100) + '"'
+                : 'Pilih teks dalam satu paragraf, lalu tambahkan komentar.';
             this.panel.classList.remove('hidden');
             this.render();
         };

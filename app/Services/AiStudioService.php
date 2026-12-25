@@ -102,8 +102,7 @@ class AiStudioService
             'worker_model' => 'gpt-4o-mini',
             'is_active' => true,
             'description' => 'Provider OpenAI terintegrasi untuk penalaran naskah dan penyuntingan sitasi ilmiah.',
-            'status' => 'connected',
-            'last_tested_at' => now(),
+            'status' => 'ready',
         ]);
 
         AiProvider::create([
@@ -118,8 +117,7 @@ class AiStudioService
             'worker_model' => 'gemini-2.0-flash',
             'is_active' => true,
             'description' => 'Engine Google Gemini berkecepatan tinggi untuk eksplorasi literatur dan sintesis bab.',
-            'status' => 'connected',
-            'last_tested_at' => now(),
+            'status' => 'ready',
         ]);
 
         AiProvider::create([
@@ -135,7 +133,6 @@ class AiStudioService
             'is_active' => true,
             'description' => 'Model open-weight mandiri untuk pemrosesan naskah lokal tanpa transfer data eksternal.',
             'status' => 'ready',
-            'last_tested_at' => now(),
         ]);
     }
 
@@ -167,6 +164,9 @@ class AiStudioService
      */
     public function fetchModels(string $driver, ?string $baseUrl, ?string $apiKey = null): array
     {
+        if (! AiUsageMode::allows($driver, $baseUrl)) {
+            return ['success' => false, 'models' => [], 'message' => 'Mode AI saat ini membatasi koneksi ke penyedia ini.'];
+        }
         $cleanUrl = rtrim(trim((string) $baseUrl), '/');
         $apiKey = trim((string) $apiKey);
 
@@ -185,6 +185,10 @@ class AiStudioService
 
         try {
             $client = Http::timeout(5);
+            if (AiUsageMode::current() === 'local') {
+                $cleanUrl = AiUsageMode::localUrl($cleanUrl);
+                $client->withoutRedirecting()->withOptions(['proxy' => '']);
+            }
 
             if ($driver === 'gemini') {
                 $response = $client->get("{$cleanUrl}/models", ['key' => $apiKey]);
@@ -315,28 +319,31 @@ class AiStudioService
      */
     public function testConnection(AiProvider $provider): array
     {
+        if (! AiUsageMode::accepts($provider)) {
+            return ['success' => false, 'message' => 'Penyedia ini diblokir oleh mode AI yang dipilih.', 'latency_ms' => null];
+        }
         $startTime = microtime(true);
         $baseUrl = rtrim((string) $provider->base_url, '/');
         $apiKey = (string) $provider->api_key;
         $driver = $provider->provider;
 
-        $isDemoKey = str_contains($apiKey, '-demo-') || str_contains($apiKey, '-test-');
-
-        if ($isDemoKey) {
-            $provider->update([
-                'status' => 'connected',
-                'last_tested_at' => now(),
-            ]);
+        if ($provider->isDemo()) {
+            $provider->update(['status' => 'ready', 'last_tested_at' => null]);
 
             return [
-                'success' => true,
-                'message' => "Mode demo {$provider->name}. Gunakan kunci API aktif untuk memverifikasi koneksi.",
-                'latency_ms' => 42,
+                'success' => false,
+                'message' => 'Mode demo. Masukkan kunci API aktif untuk menguji koneksi.',
+                'demo' => true,
+                'latency_ms' => null,
             ];
         }
 
         try {
             $client = Http::timeout(5);
+            if (AiUsageMode::current() === 'local') {
+                $baseUrl = AiUsageMode::localUrl($baseUrl);
+                $client->withoutRedirecting()->withOptions(['proxy' => '']);
+            }
             $normalizedWorkingBaseUrl = $baseUrl;
 
             if ($driver === 'gemini') {
@@ -429,29 +436,35 @@ class AiStudioService
             }
 
             if ($response->status() === 401 || $response->status() === 403) {
-                $provider->update(['status' => 'error']);
+                $provider->update(['status' => 'error', 'last_tested_at' => now()]);
 
                 return [
                     'success' => false,
-                    'message' => 'Otorisasi ditolak: Pastikan API Key yang Anda masukkan valid.',
+                    'message' => 'Kunci API ditolak. Periksa kunci dan izin akun, lalu tes ulang.',
                     'latency_ms' => $latencyMs,
                 ];
             }
 
-            $provider->update(['status' => 'error']);
+            $provider->update(['status' => 'error', 'last_tested_at' => now()]);
 
             return [
                 'success' => false,
-                'message' => "Koneksi gagal dengan kode status {$response->status()}: ".Str::limit($response->body(), 120),
+                'message' => match ($response->status()) {
+                    404 => 'Alamat layanan tidak ditemukan. Periksa alamat provider.',
+                    429 => 'Batas permintaan tercapai. Tunggu sebentar, lalu tes ulang.',
+                    default => 'Layanan belum merespons dengan benar. Periksa alamat dan tes ulang.',
+                },
                 'latency_ms' => $latencyMs,
             ];
         } catch (Throwable $e) {
             $latencyMs = (int) round((microtime(true) - $startTime) * 1000);
-            $provider->update(['status' => 'error']);
+            $provider->update(['status' => 'error', 'last_tested_at' => now()]);
 
             return [
                 'success' => false,
-                'message' => 'Tidak dapat menghubungi server: '.Str::limit($e->getMessage(), 120),
+                'message' => $driver === 'ollama'
+                    ? 'Ollama tidak terjangkau. Jalankan Ollama dan periksa alamatnya, lalu tes ulang.'
+                    : 'Layanan tidak terjangkau. Periksa koneksi internet dan alamat provider.',
                 'latency_ms' => $latencyMs,
             ];
         }
@@ -473,35 +486,34 @@ class AiStudioService
             $cleanModel = $provider->default_model ?: ($provider->models[0] ?? 'default-model');
         }
 
-        $apiKey = (string) $provider->api_key;
-        $baseUrl = rtrim((string) $provider->base_url, '/');
-        $isLiveTest = str_starts_with($apiKey, 'live-') || str_contains($apiKey, 'live-test');
-        $isDemoKey = ! $isLiveTest && (str_contains($apiKey, 'demo') || str_contains($apiKey, 'test') || app()->environment('testing') || empty($apiKey));
-
-        // Attempt live API request when not in test/demo mode and key exists
-        if (! $isDemoKey && ! empty($baseUrl)) {
+        if (! $provider->isDemo()) {
             try {
-                $liveResponse = $this->executeLiveChat($provider, $cleanModel, $messages, $systemPrompt);
-                if ($liveResponse !== null && ! empty(trim((string) ($liveResponse['content'] ?? '')))) {
-                    return [
-                        'success' => true,
-                        'content' => trim((string) $liveResponse['content']),
-                        'provider' => $provider->name,
-                        'model' => $cleanModel,
-                        'tokens_used' => $liveResponse['tokens'] ?? 245,
-                    ];
-                }
+                $reply = $this->executeLiveChat($provider, $cleanModel, $messages, $systemPrompt);
             } catch (Throwable) {
-                // Graceful fallback to smart academic assistant simulator
+                return ['success' => false, 'message' => 'Provider tidak dapat dihubungi. Periksa koneksi dan konfigurasi.'];
             }
+            if (isset($reply['error'])) {
+                return ['success' => false, 'message' => $reply['error']];
+            }
+            if (trim($reply['content'] ?? '') === '') {
+                return ['success' => false, 'message' => 'Provider tidak mengirim jawaban. Periksa model dan kunci API.'];
+            }
+
+            return [
+                'success' => true,
+                'content' => trim($reply['content']),
+                'provider' => $provider->name,
+                'model' => $cleanModel,
+                'tokens_used' => $reply['tokens'] ?? null,
+            ];
         }
 
-        // High quality academic simulator response
         $simulated = $this->generateAcademicResponse($provider, $cleanModel, $messages, $systemPrompt);
 
         return [
             'success' => true,
-            'content' => $simulated['content'],
+            'demo' => true,
+            'content' => "Mode demo. Jawaban simulasi tanpa panggilan model.\n\n".$simulated['content'],
             'provider' => $provider->name,
             'model' => $cleanModel,
             'tokens_used' => $simulated['tokens'],
@@ -520,7 +532,12 @@ class AiStudioService
         $baseUrl = rtrim((string) $provider->base_url, '/');
         $apiKey = (string) $provider->api_key;
 
+        AiUsageMode::check($provider, $model);
         $client = Http::timeout(30);
+        if (AiUsageMode::current() === 'local') {
+            $baseUrl = AiUsageMode::localUrl($baseUrl);
+            $client->withoutRedirecting()->withOptions(['proxy' => '']);
+        }
 
         // OpenAI / Groq / OpenRouter / Custom format
         if (in_array($provider->provider, ['openai', 'groq', 'openrouter', 'custom'])) {
@@ -613,22 +630,6 @@ class AiStudioService
                 }
             }
 
-            if ($response->status() >= 400) {
-                $errBody = $response->json();
-                $rawMsg = $errBody['error']['message'] ?? $errBody['message'] ?? Str::limit($response->body(), 160);
-                if (is_array($rawMsg)) {
-                    $rawMsg = json_encode($rawMsg);
-                }
-                $errMsg = (string) $rawMsg;
-                if (preg_match('/"message":\s*"([^"]+)"/', $errMsg, $m)) {
-                    $errMsg = $m[1];
-                }
-
-                return [
-                    'content' => "> [!WARNING]\n> **Pemberitahuan Upstream Server ({$model}):**\n> Upstream provider mengembalikan status **HTTP {$response->status()}**: *{$errMsg}*.\n\nSilakan pilih model lain yang aktif (misalnya **hk/agnes-2.5-flash**) atau coba kembali beberapa saat lagi.",
-                    'tokens' => 30,
-                ];
-            }
         }
 
         // Ollama Local format
@@ -690,22 +691,6 @@ class AiStudioService
                 }
             }
 
-            if ($response->status() >= 400) {
-                $errBody = $response->json();
-                $rawMsg = $errBody['error']['message'] ?? $errBody['message'] ?? Str::limit($response->body(), 160);
-                if (is_array($rawMsg)) {
-                    $rawMsg = json_encode($rawMsg);
-                }
-                $errMsg = (string) $rawMsg;
-                if (preg_match('/"message":\s*"([^"]+)"/', $errMsg, $m)) {
-                    $errMsg = $m[1];
-                }
-
-                return [
-                    'content' => "> [!WARNING]\n> **Pemberitahuan Upstream Server ({$model}):**\n> Upstream provider mengembalikan status **HTTP {$response->status()}**: *{$errMsg}*.\n\nSilakan pilih model lain yang aktif (misalnya **hk/agnes-2.5-flash**) atau coba kembali beberapa saat lagi.",
-                    'tokens' => 30,
-                ];
-            }
         }
 
         // Anthropic Claude format
@@ -747,22 +732,10 @@ class AiStudioService
                 }
             }
 
-            if ($response->status() >= 400) {
-                $errBody = $response->json();
-                $rawMsg = $errBody['error']['message'] ?? $errBody['message'] ?? Str::limit($response->body(), 160);
-                if (is_array($rawMsg)) {
-                    $rawMsg = json_encode($rawMsg);
-                }
-                $errMsg = (string) $rawMsg;
-                if (preg_match('/"message":\s*"([^"]+)"/', $errMsg, $m)) {
-                    $errMsg = $m[1];
-                }
+        }
 
-                return [
-                    'content' => "> [!WARNING]\n> **Pemberitahuan Upstream Server ({$model}):**\n> Upstream provider mengembalikan status **HTTP {$response->status()}**: *{$errMsg}*.\n\nSilakan pilih model lain yang aktif (misalnya **hk/agnes-2.5-flash**) atau coba kembali beberapa saat lagi.",
-                    'tokens' => 30,
-                ];
-            }
+        if (isset($response) && $response->failed()) {
+            return ['error' => "Provider menolak permintaan (HTTP {$response->status()}). Periksa model dan kunci API."];
         }
 
         return null;

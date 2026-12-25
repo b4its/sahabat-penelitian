@@ -30,10 +30,9 @@ test('black-box: document editor view renders all ribbon tabs and interactive to
     $response->assertStatus(200);
 
     // Ribbon tabs
-    $response->assertSee('Beranda (Home)');
-    $response->assertSee('Sisipkan (Insert)');
-    $response->assertSee('Tata Letak (Layout)');
-    $response->assertSee('Tampilan (View)');
+    foreach (['Beranda', 'Sisipkan', 'Desain', 'Referensi', 'Tata Letak', 'Tampilan', 'Surat', 'Bantuan'] as $tab) {
+        $response->assertSee('>'.$tab.'</button>', false);
+    }
     $response->assertSee('Asisten AI Xishie Studio');
 
     // Modals
@@ -1309,7 +1308,7 @@ test('black-box: editor page renders Microsoft Word style citations and bibliogr
     // Tab 3 Manage Sources
     $response->assertSee('id="source-manager-items"', false);
     $response->assertSee('id="manage-source-filter"', false);
-    $response->assertSee('id="btn-add-sample-sources"', false);
+    $response->assertDontSee('id="btn-add-sample-sources"', false);
     $response->assertSee('id="btn-clear-all-sources"', false);
 
     // Tab 4 Bibliography
@@ -1902,7 +1901,7 @@ test('black-box: xishie studio ai renders searchable provider select and loads a
     $response->assertStatus(200);
 
     // AI Provider Select and Search UI elements
-    $response->assertSee('Pilih AI Provider:', false);
+    $response->assertSee('Penyedia AI', false);
     $response->assertSee('wordcraft-provider-select', false);
     $response->assertSee('wordcraft-provider-search-trigger', false);
     $response->assertSee('wordcraft-provider-search-input', false);

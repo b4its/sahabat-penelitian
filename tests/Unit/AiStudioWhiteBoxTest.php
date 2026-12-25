@@ -241,14 +241,14 @@ class AiStudioWhiteBoxTest extends TestCase
 
         $result = $this->aiStudioService->testConnection($provider);
 
-        $this->assertTrue($result['success']);
+        $this->assertFalse($result['success']);
         $this->assertStringContainsString('Mode demo', $result['message']);
         Http::assertNothingSent();
-        $this->assertGreaterThan(0, $result['latency_ms']);
+        $this->assertNull($result['latency_ms']);
 
         $provider->refresh();
-        $this->assertEquals('connected', $provider->status);
-        $this->assertNotNull($provider->last_tested_at);
+        $this->assertEquals('ready', $provider->status);
+        $this->assertNull($provider->last_tested_at);
     }
 
     /**
@@ -791,7 +791,7 @@ class AiStudioWhiteBoxTest extends TestCase
     /**
      * White-box WB27: chat() gracefully falls back to academic simulator if live provider returns empty content.
      */
-    public function test_white_box_chat_falls_back_when_live_response_has_empty_content(): void
+    public function test_white_box_chat_reports_failure_when_live_response_has_empty_content(): void
     {
         // Returns 200 OK with empty content
         Http::fake([
@@ -815,10 +815,8 @@ class AiStudioWhiteBoxTest extends TestCase
             [['role' => 'user', 'content' => 'Bantu buat abstrak penelitian']]
         );
 
-        $this->assertTrue($result['success']);
-        // Content must NOT be empty string!
-        $this->assertNotEmpty($result['content']);
-        $this->assertGreaterThan(20, strlen($result['content']));
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('tidak mengirim jawaban', $result['message']);
     }
 
     /**
@@ -889,8 +887,7 @@ class AiStudioWhiteBoxTest extends TestCase
         );
 
         $this->assertNotNull($result);
-        $this->assertStringContainsString('HTTP 503', $result['content']);
-        $this->assertStringContainsString('Pemberitahuan Upstream Server', $result['content']);
+        $this->assertStringContainsString('HTTP 503', $result['error']);
     }
 
     /**

@@ -17,7 +17,17 @@ class AiChatMessage extends Model
         'provider_name',
         'model_used',
         'tokens_used',
+        'generation_mode',
+        'model_role',
     ];
+
+    public function getReplyContextAttribute(): string
+    {
+        $mode = $this->generation_mode ?? (str_starts_with($this->content, 'Mode demo. Jawaban simulasi')
+            ? 'Demo' : 'Mode tidak tercatat');
+
+        return implode(' · ', array_filter([$this->model_used, $this->model_role, $mode]));
+    }
 
     /**
      * Chat session relation.

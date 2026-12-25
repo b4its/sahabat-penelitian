@@ -1,15 +1,12 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full scroll-smooth">
+<html lang="id" class="h-full scroll-smooth">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Panel Riset Sahabat Penelitian - Dashboard analitik dan manajemen naskah publikasi ilmiah.">
-    <title>@yield('title', 'Panel Riset') — Sahabat Penelitian</title>
+    <x-browser-tab>@yield('title', 'Panel Riset')</x-browser-tab>
 
     @fonts
-
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
     <!-- Theme Initialization Script to prevent FOUC -->
     <script>
@@ -23,7 +20,7 @@
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
-        <!-- Fallback Tailwind CSS Link if manifest not present -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
         <script src="https://cdn.tailwindcss.com"></script>
         <script>
             tailwind.config = {
@@ -36,9 +33,9 @@
                                 100: '#dbeafe',
                                 200: '#bfdbfe',
                                 300: '#93c5fd',
-                                400: '#60a5fa',
-                                500: '#3b82f6',
-                                600: '#2563eb',
+                                400: 'var(--brand-primary)',
+                                500: 'var(--brand-primary)',
+                                600: 'var(--brand-primary)',
                                 700: '#1d4ed8',
                                 800: '#1e40af',
                                 900: '#1e3a8a',
@@ -63,8 +60,7 @@
             width: 5rem !important; /* 80px / w-20 */
         }
         body.sidebar-collapsed .sidebar-text-label,
-        body.sidebar-collapsed .sidebar-group-title,
-        body.sidebar-collapsed .sidebar-badge {
+        body.sidebar-collapsed .sidebar-group-title {
             display: none !important;
         }
         body.sidebar-collapsed .sidebar-nav-item {
@@ -74,32 +70,30 @@
         }
     </style>
 </head>
-<body class="h-full bg-slate-50 dark:bg-[#070d1e] text-slate-800 dark:text-slate-100 font-sans antialiased selection:bg-blue-600 selection:text-white transition-colors duration-200 flex overflow-hidden">
+<body class="research-panel h-full font-sans antialiased selection:bg-forest selection:text-on-forest transition-colors duration-200 flex overflow-hidden">
 
     <!-- Mobile Sidebar Backdrop Overlay -->
-    <div id="sidebar-mobile-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden md:hidden transition-opacity"></div>
+    <div id="sidebar-mobile-backdrop" class="fixed inset-0 bg-slate-900/60 z-40 hidden md:hidden transition-opacity"></div>
 
-    <!-- ========================================================================= -->
     <!-- SIDEBAR NAVIGATION (COLLAPSIBLE & RESPONSIVE)                             -->
-    <!-- ========================================================================= -->
     <aside
         id="panel-sidebar"
-        class="fixed md:static inset-y-0 left-0 z-50 w-64 bg-white dark:bg-slate-900 border-r border-blue-100 dark:border-blue-900/50 flex flex-col justify-between shrink-0 transform -translate-x-full md:translate-x-0 shadow-xl md:shadow-none"
+        class="fixed md:static inset-y-0 left-0 z-50 w-64 bg-surface border-r border-rule flex flex-col justify-between shrink-0 transform -translate-x-full md:translate-x-0 shadow-xl md:shadow-none"
     >
         <!-- Sidebar Brand & Toggle -->
         <div>
-            <div class="h-16 px-4 border-b border-blue-100 dark:border-blue-900/40 flex items-center justify-between">
-                <a href="{{ route('panel.dashboard') }}" class="flex items-center gap-3 overflow-hidden focus:outline-none">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-sky-400 flex items-center justify-center text-white shrink-0 shadow-md shadow-blue-500/20">
+            <div class="h-16 px-4 border-b border-rule flex items-center justify-between">
+                <a href="{{ route('panel.dashboard') }}" aria-label="Sahabat Penelitian, Dashboard Riset" class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-forest flex items-center justify-center text-on-forest shrink-0">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                         </svg>
                     </div>
                     <div class="sidebar-text-label flex flex-col min-w-0">
-                        <span class="text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
-                            Sahabat <span class="text-blue-600 dark:text-blue-400">Penelitian</span>
+                        <span class="text-base font-bold tracking-tight text-ink truncate">
+                            Sahabat <span class="text-forest">Penelitian</span>
                         </span>
-                        <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 -mt-0.5">
+                        <span class="text-[11px] font-semibold text-metadata -mt-0.5">
                             Panel Riset &amp; Publikasi
                         </span>
                     </div>
@@ -120,136 +114,123 @@
 
             <!-- Navigation Links -->
             <nav class="p-3 space-y-6 overflow-y-auto max-h-[calc(100vh-8.5rem)]">
-                
+
                 <!-- Group 1: Workspace Utama -->
                 <div>
-                    <div class="sidebar-group-title px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    <div class="sidebar-group-title px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-metadata">
                         Menu Utama
                     </div>
                     <div class="space-y-1">
                         <!-- Dashboard -->
                         <a
                             href="{{ route('panel.dashboard') }}"
-                            class="sidebar-nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-150 {{ request()->routeIs('panel.dashboard') ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 border-l-4 border-blue-600 dark:border-blue-500' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white' }}"
+                            class="sidebar-nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-150 {{ request()->routeIs('panel.dashboard') ? 'current-page' : 'text-metadata hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white' }}"
                             title="Dashboard Riset"
                         >
-                            <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('panel.dashboard') ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('panel.dashboard') ? 'text-forest' : 'text-metadata' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                             </svg>
-                            <span class="sidebar-text-label truncate">Dashboard Riset</span>
+                            <span class="sidebar-text-label min-w-0 leading-tight">Dashboard Riset</span>
                         </a>
 
                         <!-- Documents -->
                         <a
                             href="{{ route('panel.documents') }}"
-                            class="sidebar-nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-150 {{ request()->routeIs('panel.documents') ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 border-l-4 border-blue-600 dark:border-blue-500' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white' }}"
+                            class="sidebar-nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-150 {{ request()->routeIs('panel.documents') ? 'current-page' : 'text-metadata hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white' }}"
                             title="Manajemen Dokumen"
                         >
                             <div class="flex items-center gap-3 min-w-0">
-                                <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('panel.documents') ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('panel.documents') ? 'text-forest' : 'text-metadata' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                 </svg>
-                                <span class="sidebar-text-label truncate">Dokumen &amp; Naskah</span>
+                                <span class="sidebar-text-label min-w-0 leading-tight">Dokumen &amp; Naskah</span>
                             </div>
-                            <span class="sidebar-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
-                                DOCX
-                            </span>
                         </a>
 
                         <!-- Direct Editor Studio -->
                         <a
                             href="{{ url('/editor') }}"
-                            class="sidebar-nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors duration-150"
+                            class="sidebar-nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-metadata hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors duration-150"
                             title="Buka Xishie Studio Editor"
                         >
                             <div class="flex items-center gap-3 min-w-0">
-                                <svg class="w-5 h-5 shrink-0 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <svg class="w-5 h-5 shrink-0 text-metadata" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                 </svg>
-                                <span class="sidebar-text-label truncate">Xishie Studio</span>
+                                <span class="sidebar-text-label min-w-0 leading-tight">Xishie Studio</span>
                             </div>
-                            <span class="sidebar-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                                Editor A4
-                            </span>
                         </a>
                     </div>
                 </div>
 
                 <!-- Group 2: AI Studio -->
                 <div>
-                    <div class="sidebar-group-title px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center justify-between">
+                    <div class="sidebar-group-title px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-metadata flex items-center justify-between">
                         <span>AI Studio</span>
-                        <span class="sidebar-badge text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">LLM Hub</span>
                     </div>
                     <div class="space-y-1">
                         <!-- AI Studio: Connection -->
                         <a
-                            href="{{ route('panel.ai-studio.index', ['tab' => 'connections']) }}"
-                            class="sidebar-nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-150 {{ (request()->routeIs('panel.ai-studio*') && !request()->routeIs('panel.ai-studio.personalize*') && (request()->query('tab') === 'connections' || !request()->query('tab'))) ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 border-l-4 border-blue-600 dark:border-blue-500' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white' }}"
+                            data-studio-tab="connections" href="{{ route('panel.ai-studio.index', ['tab' => 'connections']) }}"
+                            class="sidebar-nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-150 {{ (request()->routeIs('panel.ai-studio*') && !request()->routeIs('panel.ai-studio.personalize*') && (request()->query('tab') === 'connections' || !request()->query('tab'))) ? 'current-page' : 'text-metadata hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white' }}"
                             title="Koneksi Provider AI"
                         >
                             <div class="flex items-center gap-3 min-w-0">
-                                <svg class="w-5 h-5 shrink-0 {{ (request()->routeIs('panel.ai-studio*') && !request()->routeIs('panel.ai-studio.personalize*') && (request()->query('tab') === 'connections' || !request()->query('tab'))) ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <svg class="w-5 h-5 shrink-0 {{ (request()->routeIs('panel.ai-studio*') && !request()->routeIs('panel.ai-studio.personalize*') && (request()->query('tab') === 'connections' || !request()->query('tab'))) ? 'text-forest' : 'text-metadata' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
                                 </svg>
-                                <span class="sidebar-text-label truncate">Koneksi Provider</span>
+                                <span class="sidebar-text-label min-w-0 leading-tight">Koneksi Provider</span>
                             </div>
-                            <span class="sidebar-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
-                                Connect
-                            </span>
+
                         </a>
 
                         <!-- AI Studio: Chat -->
                         <a
-                            href="{{ route('panel.ai-studio.index', ['tab' => 'chat']) }}"
-                            class="sidebar-nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-150 {{ (request()->routeIs('panel.ai-studio*') && !request()->routeIs('panel.ai-studio.personalize*') && request()->query('tab') === 'chat') ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 border-l-4 border-blue-600 dark:border-blue-500' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white' }}"
-                            title="Chat Model AI Studio"
+                            data-studio-tab="chat" href="{{ route('panel.ai-studio.index', ['tab' => 'chat']) }}"
+                            class="sidebar-nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-150 {{ (request()->routeIs('panel.ai-studio*') && !request()->routeIs('panel.ai-studio.personalize*') && request()->query('tab') === 'chat') ? 'current-page' : 'text-metadata hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white' }}"
+                            title="Obrolan AI Studio"
                         >
                             <div class="flex items-center gap-3 min-w-0">
-                                <svg class="w-5 h-5 shrink-0 {{ (request()->routeIs('panel.ai-studio*') && !request()->routeIs('panel.ai-studio.personalize*') && request()->query('tab') === 'chat') ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <svg class="w-5 h-5 shrink-0 {{ (request()->routeIs('panel.ai-studio*') && !request()->routeIs('panel.ai-studio.personalize*') && request()->query('tab') === 'chat') ? 'text-forest' : 'text-metadata' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
                                 </svg>
-                                <span class="sidebar-text-label truncate">Chat Studio AI</span>
+                                <span class="sidebar-text-label min-w-0 leading-tight">Obrolan AI Studio</span>
                             </div>
-                            <span class="sidebar-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300">
-                                Chat
-                            </span>
+
                         </a>
 
                         <!-- AI Studio: Personalize -->
                         <a
                             href="{{ route('panel.ai-studio.personalize') }}"
-                            class="sidebar-nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-150 {{ request()->routeIs('panel.ai-studio.personalize*') ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 border-l-4 border-blue-600 dark:border-blue-500' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white' }}"
+                            class="sidebar-nav-item flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-150 {{ request()->routeIs('panel.ai-studio.personalize*') ? 'current-page' : 'text-metadata hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white' }}"
                             title="Personalisasi & Transparansi Model AI"
                         >
                             <div class="flex items-center gap-3 min-w-0">
-                                <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('panel.ai-studio.personalize*') ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('panel.ai-studio.personalize*') ? 'text-forest' : 'text-metadata' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
                                 </svg>
-                                <span class="sidebar-text-label truncate">Personalisasi Model</span>
+                                <span class="sidebar-text-label min-w-0 leading-tight">Personalisasi Model</span>
                             </div>
-                            <span class="sidebar-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300">
-                                Roles
-                            </span>
+
                         </a>
                     </div>
                 </div>
 
                 <!-- Group 3: Pintasan & Portal -->
                 <div>
-                    <div class="sidebar-group-title px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    <div class="sidebar-group-title px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-metadata">
                         Pintasan Sistem
                     </div>
                     <div class="space-y-1">
                         <a
                             href="{{ url('/') }}"
-                            class="sidebar-nav-item flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
+                            class="sidebar-nav-item flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-metadata hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
                             title="Kembali ke Beranda"
                         >
                             <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                             </svg>
-                            <span class="sidebar-text-label truncate">Portal Beranda</span>
+                            <span class="sidebar-text-label min-w-0 leading-tight">Portal Beranda</span>
                         </a>
                     </div>
                 </div>
@@ -258,11 +239,11 @@
         </div>
 
         <!-- Sidebar Footer: Desktop Collapse Toggle Button -->
-        <div class="p-3 border-t border-blue-100 dark:border-blue-900/40">
+        <div class="p-3 border-t border-rule">
             <button
                 type="button"
                 id="btn-toggle-desktop-sidebar"
-                class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-metadata hover:text-forest hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 title="Sembunyikan / Lebarkan Sidebar"
             >
                 <svg id="sidebar-toggle-icon" class="w-4 h-4 transform transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -273,21 +254,19 @@
         </div>
     </aside>
 
-    <!-- ========================================================================= -->
     <!-- MAIN WORKSPACE CONTAINER                                                 -->
-    <!-- ========================================================================= -->
     <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        
+
         <!-- Top Application Bar (Header Panel) -->
-        <header class="h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-blue-100 dark:border-blue-900/40 px-4 sm:px-6 flex items-center justify-between shrink-0 z-20">
-            
+        <header class="h-16 bg-paper border-b border-rule px-4 sm:px-6 flex items-center justify-between shrink-0 z-20">
+
             <!-- Left Header: Mobile Hamburger & Breadcrumb -->
             <div class="flex items-center gap-3">
                 <!-- Mobile Hamburger Toggle -->
                 <button
                     type="button"
                     id="btn-open-mobile-sidebar"
-                    class="md:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none"
+                    class="md:hidden p-2 rounded-xl border border-rule text-metadata hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none"
                     aria-label="Buka Menu Sidebar"
                 >
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -296,34 +275,34 @@
                 </button>
 
                 <!-- Page Breadcrumbs -->
-                <nav class="flex items-center text-xs font-medium text-slate-500 dark:text-slate-400 min-w-0">
-                    <a href="{{ route('panel.dashboard') }}" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors hidden sm:inline">Panel</a>
-                    <span class="mx-2 text-slate-300 dark:text-slate-700 hidden sm:inline">/</span>
-                    <span class="font-bold text-slate-900 dark:text-white truncate max-w-[120px] sm:max-w-none">@yield('breadcrumb', 'Dashboard')</span>
+                <nav aria-label="Lokasi halaman" class="flex items-center text-xs font-medium text-metadata min-w-0">
+                    <a href="{{ route('panel.dashboard') }}" class="hover:text-forest transition-colors hidden sm:inline">Panel</a>
+                    <span class="mx-2 text-metadata hidden sm:inline">/</span>
+                    <span class="font-bold text-ink leading-tight">@yield('breadcrumb', 'Dashboard')</span>
                 </nav>
             </div>
 
             <!-- Right Header: Quick Actions, Theme Switch, & Profile -->
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                
-                <!-- Quick Create Document Button -->
+
+                @unless(request()->routeIs('panel.documents'))
                 <button
                     type="button"
-                    onclick="openCreateDocumentModal()"
-                    class="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl font-bold text-xs text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-sm shadow-blue-500/25 transition-all transform hover:-translate-y-0.5 shrink-0"
+                    aria-label="Buat Naskah Baru" onclick="openCreateDocumentModal()"
+                    class="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl font-bold text-xs text-on-forest bg-forest hover:bg-forest-hover active:bg-forest transition-all transform shrink-0"
                 >
                     <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
                     <span class="hidden sm:inline">Naskah Baru</span>
                 </button>
-
+                @endunless
                 <!-- Theme Switch Toggle Button -->
                 <button
                     id="theme-toggle-btn"
                     type="button"
                     aria-label="Ganti Tema (Gelap / Terang)"
-                    class="p-2 rounded-xl border border-blue-200 dark:border-blue-800/80 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 shadow-xs transition-colors focus:outline-none"
+                    class="p-2 rounded-xl border border-rule bg-paper text-ink hover:text-forest transition-colors focus:outline-none"
                     title="Ganti Tema (Gelap / Terang)"
                 >
                     <!-- Sun Icon (Shown in Dark Mode) -->
@@ -331,7 +310,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
                     </svg>
                     <!-- Moon Icon (Shown in Light Mode) -->
-                    <svg id="theme-icon-moon" class="w-4 h-4 block dark:hidden text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <svg id="theme-icon-moon" class="w-4 h-4 block dark:hidden text-forest" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
                     </svg>
                 </button>
@@ -343,17 +322,17 @@
                         id="user-profile-menu-button"
                         aria-expanded="false"
                         aria-haspopup="true"
-                        class="flex items-center gap-2 pl-2 sm:pl-3 border-l border-slate-200 dark:border-slate-800 hover:opacity-95 transition group focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-xl py-1 px-1.5 cursor-pointer"
+                        class="flex items-center gap-2 pl-2 sm:pl-3 border-l border-rule hover:opacity-95 transition group focus:outline-none focus:ring-2 focus:ring-forest rounded-xl py-1 px-1.5 cursor-pointer"
                         title="Menu Profil Peneliti"
                     >
-                        <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-700 to-sky-400 text-white font-bold flex items-center justify-center text-xs shadow-xs shrink-0">
+                        <div class="w-8 h-8 rounded-full bg-forest text-on-forest font-bold flex items-center justify-center text-xs shrink-0">
                             {{ strtoupper(substr(session('panel_user_name', 'Dr. Peneliti'), 0, 2)) }}
                         </div>
                         <div class="hidden sm:flex flex-col text-left">
-                            <span class="text-xs font-bold text-slate-900 dark:text-white leading-tight">
+                            <span class="text-xs font-bold text-ink leading-tight">
                                 {{ session('panel_user_name', 'Dr. Peneliti') }}
                             </span>
-                            <span class="text-[10px] text-slate-500 dark:text-slate-400">
+                            <span class="text-[10px] text-metadata">
                                 {{ session('panel_user_role', 'Penulis Utama') }}
                             </span>
                         </div>
@@ -365,20 +344,20 @@
                     <!-- Dropdown Menu -->
                     <div
                         id="user-profile-dropdown"
-                        class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-blue-900/60 shadow-xl py-2 z-50 transition-all duration-150 animate-in fade-in"
+                        class="hidden absolute right-0 mt-2 w-64 rounded-xl bg-surface border border-rule shadow-xl py-2 z-50 transition-all duration-150 animate-in fade-in"
                         role="menu"
                         aria-orientation="vertical"
                     >
                         <!-- User Identity Summary -->
-                        <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-                            <p class="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        <div class="px-4 py-3 border-b border-rule">
+                            <p class="text-xs font-bold text-ink truncate">
                                 {{ session('panel_user_name', 'Dr. Peneliti') }}
                             </p>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            <p class="text-[11px] text-metadata truncate mt-0.5">
                                 {{ session('panel_user_email', 'dr.peneliti@sahabatpenelitian.id') }}
                             </p>
                             <div class="mt-2">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-tint text-forest">
                                     {{ session('panel_user_role', 'Penulis Utama') }}
                                 </span>
                             </div>
@@ -391,10 +370,10 @@
                                 type="button"
                                 id="btn-open-edit-profile"
                                 onclick="openEditProfileModal()"
-                                class="w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition-colors text-left cursor-pointer"
+                                class="w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold text-ink hover:bg-tint dark:hover:bg-slate-800 hover:text-forest transition-colors text-left cursor-pointer"
                                 role="menuitem"
                             >
-                                <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <svg class="w-4 h-4 text-forest" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                 </svg>
                                 <span>Edit Profil</span>
@@ -402,16 +381,16 @@
                         </div>
 
                         <!-- Logout Item -->
-                        <div class="border-t border-slate-100 dark:border-slate-800 pt-1">
+                        <div class="border-t border-rule pt-1">
                             <form action="{{ route('panel.logout') }}" method="POST">
                                 @csrf
                                 <button
                                     type="submit"
                                     id="btn-panel-logout"
-                                    class="w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors text-left cursor-pointer"
+                                    class="w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold text-editorial hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors text-left cursor-pointer"
                                     role="menuitem"
                                 >
-                                    <svg class="w-4 h-4 text-rose-600 dark:text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <svg class="w-4 h-4 text-editorial" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                                     </svg>
                                     <span>Keluar (Logout)</span>
@@ -429,21 +408,21 @@
             <div class="max-w-7xl mx-auto space-y-6 min-w-0 w-full">
                 <!-- Flash Notification Banner -->
                 @if (session('success'))
-                    <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800/80 text-emerald-800 dark:text-emerald-200 text-sm font-semibold flex items-center justify-between gap-3 shadow-xs">
+                    <div class="p-4 rounded-xl bg-tint border border-rule text-forest text-sm font-semibold flex items-center justify-between gap-3">
                         <div class="flex items-center gap-2.5">
-                            <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <svg class="w-5 h-5 text-forest shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                             <span>{{ session('success') }}</span>
                         </div>
-                        <button type="button" onclick="this.parentElement.remove()" class="text-emerald-600 hover:text-emerald-800 dark:hover:text-emerald-100">&times;</button>
+                        <button type="button" onclick="this.parentElement.remove()" class="text-forest hover:text-forest">&times;</button>
                     </div>
                 @endif
 
                 @if (session('error'))
-                    <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-800/80 text-rose-800 dark:text-rose-200 text-sm font-semibold flex items-center justify-between gap-3 shadow-xs">
+                    <div class="p-4 rounded-xl bg-annotation border border-rule text-editorial text-sm font-semibold flex items-center justify-between gap-3">
                         <div class="flex items-center gap-2.5">
-                            <svg class="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <svg class="w-5 h-5 text-editorial shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                             </svg>
                             <span>{{ session('error') }}</span>
@@ -453,14 +432,14 @@
                 @endif
 
                 @if ($errors->any())
-                    <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-800/80 text-rose-800 dark:text-rose-200 text-xs sm:text-sm font-semibold space-y-1 shadow-xs">
-                        <div class="flex items-center gap-2 font-bold text-rose-900 dark:text-rose-100">
-                            <svg class="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <div class="p-4 rounded-xl bg-annotation border border-rule text-editorial text-xs sm:text-sm font-semibold space-y-1">
+                        <div class="flex items-center gap-2 font-bold text-editorial">
+                            <svg class="w-4 h-4 text-editorial shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                             </svg>
                             <span>Terjadi kesalahan pada input data:</span>
                         </div>
-                        <ul class="list-disc list-inside pl-2 space-y-0.5 text-rose-700 dark:text-rose-300">
+                        <ul class="list-disc list-inside pl-2 space-y-0.5 text-editorial">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
                             @endforeach
@@ -473,33 +452,50 @@
         </main>
     </div>
 
-    <!-- ========================================================================= -->
+    <dialog id="command-palette" aria-label="Perintah cepat">
+        <form method="dialog" class="flex items-center gap-3">
+            <input type="search" placeholder="Cari naskah atau perintah" aria-label="Cari naskah atau perintah" autocomplete="off" autofocus>
+            <button aria-label="Tutup pencarian" type="submit">Esc</button>
+        </form>
+        <div class="palette-results">
+            <button data-command="new">Buat naskah baru</button>
+            <a href="{{ route('panel.dashboard') }}">Dashboard Riset</a>
+            <a href="{{ route('panel.documents') }}">Manajemen Dokumen</a>
+            <a href="{{ route('panel.ai-studio.index', ['tab' => 'chat']) }}">Obrolan AI Studio</a>
+            <a href="{{ route('panel.ai-studio.index', ['tab' => 'connections']) }}">Koneksi AI</a>
+            <a href="{{ route('panel.ai-studio.personalize') }}">Personalisasi AI</a>
+            <button data-command="theme">Ganti tema</button>
+            <div id="palette-documents" data-url="{{ route('documents.program-documents') }}" data-editor="{{ route('editor.index') }}"></div>
+            <p role="status"></p>
+        </div>
+    </dialog>
+
     <!-- MODAL: BUAT NASKAH PENELITIAN BARU / IMPOR DARI LOKAL                      -->
-    <!-- ========================================================================= -->
-    <div id="modal-create-document" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs hidden transition-opacity overflow-y-auto">
-        <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-blue-200 dark:border-blue-900/60 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto my-auto">
-            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+    <dialog id="modal-create-document" role="dialog" aria-modal="true" aria-labelledby="create-document-title"
+        class="fixed inset-0 m-0 w-full h-full max-w-none max-h-none open:flex items-center justify-center p-4 bg-transparent backdrop:bg-slate-900/60 text-ink overflow-y-auto">
+        <div class="w-full max-w-lg bg-surface rounded-xl p-6 sm:p-8 border border-rule shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto my-auto">
+            <div class="flex items-center justify-between border-b border-rule pb-4">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                    <div class="w-10 h-10 rounded-xl bg-tint text-forest flex items-center justify-center">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                         </svg>
                     </div>
                     <div>
-                        <h3 class="text-base font-bold text-slate-900 dark:text-white">Buat Naskah Riset Baru</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Pilih draf templat atau impor naskah langsung dari komputer lokal.</p>
+                        <h3 id="create-document-title" class="text-base font-bold text-ink">Buat Naskah Riset Baru</h3>
+                        <p class="text-xs text-metadata">Pilih draf templat atau impor naskah langsung dari komputer lokal.</p>
                     </div>
                 </div>
-                <button type="button" onclick="closeCreateDocumentModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer">&times;</button>
+                <button type="button" onclick="closeCreateDocumentModal()" aria-label="Tutup dialog" class="size-11 shrink-0 text-metadata hover:text-ink text-lg cursor-pointer">&times;</button>
             </div>
 
             <!-- Tab Mode Switcher -->
-            <div class="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60">
+            <div class="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-rule">
                 <button
                     type="button"
                     id="tab-mode-template"
                     onclick="switchCreateDocMode('template')"
-                    class="flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs cursor-pointer"
+                    class="flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-slate-700 text-forest cursor-pointer"
                 >
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -510,7 +506,7 @@
                     type="button"
                     id="tab-mode-import"
                     onclick="switchCreateDocMode('import')"
-                    class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-300 cursor-pointer"
+                    class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2 text-metadata hover:text-forest cursor-pointer"
                 >
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
@@ -526,7 +522,7 @@
                 <!-- PANEL 1: Mode Draf Templat Baru -->
                 <div id="section-mode-template" class="space-y-4">
                     <div>
-                        <label for="doc-title" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        <label for="doc-title" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">
                             Judul Naskah / Artikel:
                         </label>
                         <input
@@ -535,21 +531,21 @@
                             id="doc-title"
                             required
                             placeholder="Contoh: Analisis Kinerja Jaringan Syaraf Tiruan pada Citra Satelit"
-                            class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            class="w-full px-4 py-2.5 rounded-xl border border-rule bg-surface text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
                         />
                     </div>
 
                     <div>
-                        <label for="doc-template" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        <label for="doc-template" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">
                             Format Templat Naskah:
                         </label>
                         <select
                             name="template"
                             id="doc-template"
-                            class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            class="w-full px-4 py-2.5 rounded-xl border border-rule bg-surface text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
                         >
                             <option value="journal">Artikel Jurnal Ilmiah (IMRAD SINTA / Scopus)</option>
-                            <option value="thesis">Skripsi / Tesis / Disertasi Pascasarjana</option>
+                            <option value="thesis">Proposal / Skripsi</option>
                             <option value="proposal">Proposal Penelitian Hibah Riset</option>
                             <option value="blank">Dokumen Kosong (Blank Sheet)</option>
                         </select>
@@ -559,23 +555,23 @@
                 <!-- PANEL 2: Mode Impor Berkas Lokal -->
                 <div id="section-mode-import" class="hidden space-y-4">
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">
                             Pilih Berkas Naskah dari Perangkat Lokal:
                         </label>
-                        <label for="create-doc-file-input" class="border-2 border-dashed border-blue-200 dark:border-blue-800 hover:border-blue-500 dark:hover:border-blue-500 rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer bg-blue-50/40 dark:bg-blue-950/20 transition group">
-                            <svg class="w-10 h-10 text-blue-500 group-hover:scale-110 transition duration-200 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <label for="create-doc-file-input" class="border-2 border-dashed border-rule hover:border-forest dark:hover:border-forest rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer bg-tint transition group">
+                            <svg class="w-10 h-10 text-forest group-hover:scale-110 transition duration-200 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
                             </svg>
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">Klik atau seret berkas naskah ke sini</span>
-                            <span class="text-[11px] text-slate-500 dark:text-slate-400">Mendukung .docx, .doc, .md, .markdown, .html, .txt, .json</span>
+                            <span class="text-xs font-bold text-ink mb-1">Klik atau seret berkas naskah ke sini</span>
+                            <span class="text-[11px] text-metadata">Mendukung .docx, .doc, .md, .markdown, .html, .txt, .json</span>
                             <input type="file" id="create-doc-file-input" name="file" class="hidden" accept=".docx,.doc,.md,.markdown,.html,.htm,.txt,.json" />
                         </label>
-                        <div id="import-file-badge" class="hidden mt-2 p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/80 flex items-center justify-between">
+                        <div id="import-file-badge" class="hidden mt-2 p-2.5 rounded-xl bg-tint border border-rule flex items-center justify-between">
                             <div class="flex items-center gap-2 min-w-0">
-                                <span class="w-6 h-6 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs shrink-0">
+                                <span class="w-6 h-6 rounded-lg bg-forest text-on-forest flex items-center justify-center text-xs shrink-0">
                                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                 </span>
-                                <span id="import-file-name" class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate"></span>
+                                <span id="import-file-name" class="text-xs font-bold text-ink truncate"></span>
                                 <span id="import-file-size" class="text-[10px] text-slate-500 shrink-0"></span>
                             </div>
                             <button type="button" id="btn-clear-imported-file" class="text-slate-400 hover:text-red-500 text-xs px-1.5 cursor-pointer">&times;</button>
@@ -583,7 +579,7 @@
                     </div>
 
                     <div>
-                        <label for="import-title-override" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        <label for="import-title-override" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">
                             Judul Naskah (Otomatis dari berkas jika kosong):
                         </label>
                         <input
@@ -591,11 +587,11 @@
                             name="import_title"
                             id="import-title-override"
                             placeholder="Biarkan kosong untuk menggunakan judul dari berkas"
-                            class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            class="w-full px-4 py-2.5 rounded-xl border border-rule bg-surface text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
                         />
                     </div>
 
-                    <div class="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 text-[11px] text-blue-700 dark:text-blue-300 space-y-1">
+                    <div class="p-3 rounded-xl bg-tint border border-rule text-[11px] text-forest space-y-1">
                         <div class="font-bold flex items-center gap-1.5">
                             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                             <span>Integrasi Sistem Otomatis:</span>
@@ -608,13 +604,13 @@
 
                 <!-- Hak Akses Bersama -->
                 <div>
-                    <label for="doc-protection" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label for="doc-protection" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">
                         Mode Hak Akses Naskah:
                     </label>
                     <select
                         name="restricted_mode"
                         id="doc-protection"
-                        class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        class="w-full px-4 py-2.5 rounded-xl border border-rule bg-surface text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
                     >
                         <option value="none">Bebas Sunting (Standard Full Editor)</option>
                         <option value="read_only">Hanya Baca (Read-Only Mode)</option>
@@ -622,41 +618,39 @@
                     </select>
                 </div>
 
-                <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-rule">
                     <button
                         type="button"
                         onclick="closeCreateDocumentModal()"
-                        class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        class="px-4 py-2 rounded-xl text-xs font-semibold text-metadata hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                     >
                         Batal
                     </button>
                     <button
                         type="submit"
                         id="btn-submit-create-doc"
-                        class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-md shadow-blue-500/25 cursor-pointer flex items-center gap-2"
+                        class="px-5 py-2.5 rounded-xl text-xs font-bold text-on-forest bg-forest hover:bg-forest-hover active:bg-forest cursor-pointer flex items-center gap-2"
                     >
                         <span id="btn-submit-create-label">Buat &amp; Buka di Editor</span>
                     </button>
                 </div>
             </form>
         </div>
-    </div>
+    </dialog>
 
-    <!-- ========================================================================= -->
     <!-- MODAL: SUNTING PROFIL PENELITI (POPUP DITENGAH)                            -->
-    <!-- ========================================================================= -->
-    <div id="modal-edit-profile" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs hidden transition-opacity overflow-y-auto">
-        <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-blue-200 dark:border-blue-900/60 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto my-auto animate-in zoom-in-95">
-            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+    <div id="modal-edit-profile" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 hidden transition-opacity overflow-y-auto">
+        <div class="w-full max-w-lg bg-surface rounded-xl p-6 sm:p-8 border border-rule shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto my-auto animate-in zoom-in-95">
+            <div class="flex items-center justify-between border-b border-rule pb-4">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-xs shrink-0">
+                    <div class="w-10 h-10 rounded-xl bg-tint text-forest flex items-center justify-center shrink-0">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                         </svg>
                     </div>
                     <div>
-                        <h3 class="text-base font-bold text-slate-900 dark:text-white">Sunting Profil Peneliti</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Perbarui identitas akademik dan afiliasi riset Anda.</p>
+                        <h3 class="text-base font-bold text-ink">Sunting Profil Peneliti</h3>
+                        <p class="text-xs text-metadata">Perbarui identitas akademik dan afiliasi riset Anda.</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeEditProfileModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer" aria-label="Tutup Modal">&times;</button>
@@ -665,7 +659,7 @@
             <form action="{{ route('panel.profile.update') }}" method="POST" class="space-y-4">
                 @csrf
                 <div>
-                    <label for="profile-name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label for="profile-name" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">
                         Nama Lengkap &amp; Gelar Akademik:
                     </label>
                     <input
@@ -675,12 +669,12 @@
                         required
                         value="{{ session('panel_user_name', 'Dr. Peneliti') }}"
                         placeholder="Contoh: Dr. Peneliti, M.Kom., Ph.D."
-                        class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        class="w-full px-4 py-2.5 rounded-xl border border-rule bg-surface text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
                     />
                 </div>
 
                 <div>
-                    <label for="profile-role" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label for="profile-role" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">
                         Peran Peneliti:
                     </label>
                     <input
@@ -689,12 +683,12 @@
                         id="profile-role"
                         value="{{ session('panel_user_role', 'Penulis Utama') }}"
                         placeholder="Contoh: Penulis Utama / Peneliti Senior"
-                        class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        class="w-full px-4 py-2.5 rounded-xl border border-rule bg-surface text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
                     />
                 </div>
 
                 <div>
-                    <label for="profile-email" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label for="profile-email" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">
                         Alamat Email Riset:
                     </label>
                     <input
@@ -703,12 +697,12 @@
                         id="profile-email"
                         value="{{ session('panel_user_email', 'dr.peneliti@sahabatpenelitian.id') }}"
                         placeholder="Contoh: dr.peneliti@sahabatpenelitian.id"
-                        class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        class="w-full px-4 py-2.5 rounded-xl border border-rule bg-surface text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
                     />
                 </div>
 
                 <div>
-                    <label for="profile-affiliation" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label for="profile-affiliation" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">
                         Institusi / Lembaga Afiliasi:
                     </label>
                     <input
@@ -717,21 +711,21 @@
                         id="profile-affiliation"
                         value="{{ session('panel_user_affiliation', 'Pusat Riset Komputasi & Bahasa') }}"
                         placeholder="Contoh: Universitas Riset Nasional"
-                        class="w-full px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        class="w-full px-4 py-2.5 rounded-xl border border-rule bg-surface text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
                     />
                 </div>
 
-                <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-rule">
                     <button
                         type="button"
                         onclick="closeEditProfileModal()"
-                        class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        class="px-4 py-2 rounded-xl text-xs font-semibold text-metadata hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                     >
                         Batal
                     </button>
                     <button
                         type="submit"
-                        class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-md shadow-blue-500/25 cursor-pointer"
+                        class="px-5 py-2.5 rounded-xl text-xs font-bold text-on-forest bg-forest hover:bg-forest-hover active:bg-forest cursor-pointer"
                     >
                         Simpan Perubahan
                     </button>
@@ -925,10 +919,10 @@
 
             if (mode === 'import') {
                 if (tabImport) {
-                    tabImport.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs cursor-pointer';
+                    tabImport.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-slate-700 text-forest cursor-pointer';
                 }
                 if (tabTemplate) {
-                    tabTemplate.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-300 cursor-pointer';
+                    tabTemplate.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2 text-metadata hover:text-forest cursor-pointer';
                 }
                 if (secTemplate) secTemplate.classList.add('hidden');
                 if (secImport) secImport.classList.remove('hidden');
@@ -936,10 +930,10 @@
                 if (submitLabel) submitLabel.textContent = 'Impor & Simpan ke Sistem';
             } else {
                 if (tabTemplate) {
-                    tabTemplate.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs cursor-pointer';
+                    tabTemplate.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-slate-700 text-forest cursor-pointer';
                 }
                 if (tabImport) {
-                    tabImport.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-300 cursor-pointer';
+                    tabImport.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2 text-metadata hover:text-forest cursor-pointer';
                 }
                 if (secTemplate) secTemplate.classList.remove('hidden');
                 if (secImport) secImport.classList.add('hidden');
@@ -948,17 +942,18 @@
             }
         }
 
-        function openCreateDocumentModal(defaultMode = 'template') {
+        function openCreateDocumentModal(defaultMode = 'template', template = null) {
             const modal = document.getElementById('modal-create-document');
             if (modal) {
-                modal.classList.remove('hidden');
+                if (template) document.getElementById('doc-template').value = template;
                 switchCreateDocMode(defaultMode);
+                modal.showModal();
+                document.getElementById(defaultMode === 'import' ? 'tab-mode-import' : 'doc-title').focus();
             }
         }
 
         function closeCreateDocumentModal() {
-            const modal = document.getElementById('modal-create-document');
-            if (modal) modal.classList.add('hidden');
+            document.getElementById('modal-create-document')?.close();
         }
 
         function openEditProfileModal() {

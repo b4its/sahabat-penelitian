@@ -140,7 +140,7 @@ export class DocumentEngine {
         this.currentFontSize = '12pt';
         this.currentLineSpacing = '1.5';
         this.citationStyle = 'apa';
-        this.sources = this.loadSavedSources();
+        this.sources = [];
 
         window.documentEngine = this;
         this.init();
@@ -181,6 +181,11 @@ export class DocumentEngine {
         // Event delegation on pages wrapper
         const targetContainer = this.pagesWrapper || this.editorEl;
         if (targetContainer) {
+            targetContainer.addEventListener('change', event => {
+                if (!event.target.matches('.task-checkbox')) return;
+                event.target.toggleAttribute('checked', event.target.checked);
+                this.handleInput();
+            });
             targetContainer.addEventListener('input', (e) => {
                 if (e.target.closest('.page-sheet-body') || e.target.id === 'document-editor') {
                     this.updateParagraphTabs(e.target);
@@ -307,8 +312,10 @@ export class DocumentEngine {
         }
 
         // Selection listeners
+        document.addEventListener('pointerdown', () => this.rememberRange(), true);
         document.addEventListener('selectionchange', () => {
             if (this.isEditorFocused()) {
+                this.rememberRange();
                 const activeEditor = this.getActiveEditor();
                 const sheet = activeEditor?.closest('.document-page-sheet');
                 if (sheet) {
@@ -339,6 +346,35 @@ export class DocumentEngine {
         // Initial stats and outline
         this.updateStats();
         this.updateOutline();
+    }
+
+    rememberRange() {
+        const selection = window.getSelection();
+        if (selection?.rangeCount) {
+            const range = selection.getRangeAt(0);
+            if (this.rangeBody(range)) this.savedRange = range.cloneRange();
+        }
+        return this.rangeBody(this.savedRange) ? this.savedRange.cloneRange() : null;
+    }
+
+    rangeBody(range) {
+        if (!range) return null;
+        return this.getAllEditorBodies().find(body => body.contains(range.commonAncestorContainer));
+    }
+
+    restoreRange(range = this.rememberRange()) {
+        const body = this.rangeBody(range) || this.getActiveEditor();
+        if (!body) return null;
+        if (!range || !body.contains(range.commonAncestorContainer)) {
+            range = document.createRange();
+            range.selectNodeContents(body);
+            range.collapse(false);
+        }
+        body.focus({ preventScroll: true });
+        const selection = document.defaultView.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        return range;
     }
 
     isEditorFocused() {
@@ -409,9 +445,9 @@ export class DocumentEngine {
     }
 
     handleInput() {
+        if (this.restoring) return;
         this.isTyping = true;
-        this.onSaveStateChange('Menyimpan perubahan...');
-
+        this.onDirty?.();
         clearTimeout(this.autoSaveTimer);
         this.autoSaveTimer = setTimeout(() => {
             this.recordHistory();
@@ -419,8 +455,7 @@ export class DocumentEngine {
             this.updateStats();
             this.updateOutline();
             this.isTyping = false;
-            this.onSaveStateChange('Tersimpan di lokal');
-        }, 600);
+        }, 400);
     }
 
     handleKeydown(e) {
@@ -1409,6 +1444,13 @@ export class DocumentEngine {
                 return `Hal. ${current}`;
             case 'dash':
                 return `- ${current} -`;
+            case 'academic': {
+                const first = this.getAllEditorBodies().findIndex(body =>
+                    [...body.querySelectorAll('h1,h2,h3,p')].some(el =>
+                        !el.closest('.table-of-contents,.toc-container') && /^bab\s+(i|1)\b/i.test(el.textContent.trim())));
+                if (first >= 0 && pageNum > first) return String(pageNum - first);
+            }
+            // Front matter uses lowercase Roman numerals.
             case 'roman': {
                 const lookup = [
                     ['m', 1000], ['cm', 900], ['d', 500], ['cd', 400],
@@ -1708,7 +1750,13 @@ export class DocumentEngine {
             const fontSize = this.watermark.size && this.watermark.size !== 'auto' ? `${this.watermark.size}pt` : '72pt';
             const fontFam = this.watermark.font || "'Times New Roman', serif";
             const color = this.watermark.color || '#9ca3af';
-            wmDiv.innerHTML = `<span style="transform: rotate(${rot}); font-size: ${fontSize}; font-family: ${fontFam}; color: ${color}; opacity: ${opacity}; font-weight: bold; text-transform: uppercase; white-space: nowrap; user-select: none;">${this.escapeHtml(this.watermark.text)}</span>`;
+            const label = document.createElement('span');
+            Object.assign(label.style, {
+                transform: 'rotate(' + rot + ')', fontSize, fontFamily: fontFam, color, opacity,
+                fontWeight: 'bold', textTransform: 'uppercase', whiteSpace: 'nowrap', userSelect: 'none',
+            });
+            label.textContent = this.watermark.text;
+            wmDiv.append(label);
             sheet.insertBefore(wmDiv, sheet.firstChild);
         }
 
@@ -2872,17 +2920,6 @@ export class DocumentEngine {
         if (vTopMargin) vTopMargin.style.top = `${topPct}%`;
         if (vBottomMargin) vBottomMargin.style.bottom = `${bottomPct}%`;
 
-        vTicks.innerHTML = '';
-        const totalCm = Math.max(1, Math.round(heightCm));
-        for (let cm = 0; cm <= totalCm; cm++) {
-            const tick = document.createElement('div');
-            tick.className = 'flex-1 border-b border-gray-300 dark:border-gray-700 w-full relative';
-            tick.innerHTML = `
-                <span class="absolute left-0.5 bottom-0.5 text-[8px] text-gray-400 font-mono select-none">${cm}</span>
-                <div class="absolute right-0 bottom-1/2 h-px w-1 bg-gray-200 dark:bg-gray-800"></div>
-            `;
-            vTicks.appendChild(tick);
-        }
     }
 
     updateRulerMarkers(leftCm, rightCm, totalCm = null) {
@@ -3593,23 +3630,45 @@ export class DocumentEngine {
         }
     }
 
+    applyFontStyle(property, value, useSelection) {
+        const range = useSelection && this.rememberRange();
+        if (!range || range.collapsed) {
+            this.getAllEditorBodies().forEach(body => { body.style[property] = value; });
+            return;
+        }
+        const body = this.rangeBody(range);
+        const walker = document.createTreeWalker(body, 4);
+        const nodes = [];
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            if (range.intersectsNode(node) && !node.parentElement.closest('[contenteditable="false"]')) nodes.push(node);
+        }
+        const selected = document.createRange();
+        let first, last;
+        for (let node of nodes) {
+            const end = node === range.endContainer ? range.endOffset : node.length;
+            const start = node === range.startContainer ? range.startOffset : 0;
+            if (start === end) continue;
+            if (end < node.length) node.splitText(end);
+            if (start) node = node.splitText(start);
+            const span = document.createElement('span');
+            span.style[property] = value;
+            node.replaceWith(span);
+            span.append(node);
+            first ??= node;
+            last = node;
+        }
+        if (!first) return;
+        selected.setStart(first, 0);
+        selected.setEnd(last, last.length);
+        this.restoreRange(selected);
+        this.savedRange = selected.cloneRange();
+    }
+
     setFontFamily(fontName, triggerInput = true) {
         this.currentFontFamily = fontName;
-        const active = this.getActiveEditor();
-        if (active) active.focus();
-
-        const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0 && !sel.isCollapsed && this.isEditorFocused()) {
-            const range = sel.getRangeAt(0);
-            const span = document.createElement('span');
-            span.style.fontFamily = fontName;
-            span.appendChild(range.extractContents());
-            range.insertNode(span);
-        } else {
-            this.getAllEditorBodies().forEach(b => {
-                b.style.fontFamily = fontName;
-            });
-        }
+        if (triggerInput) this.restoreRange();
+        this.applyFontStyle('fontFamily', fontName, triggerInput);
 
         const fontSelect = document.getElementById('font-family-select');
         if (fontSelect) {
@@ -3628,21 +3687,9 @@ export class DocumentEngine {
 
     setFontSize(ptSize, triggerInput = true) {
         this.currentFontSize = ptSize;
-        const active = this.getActiveEditor();
-        if (active) active.focus();
-        const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
-            const span = document.createElement('span');
-            span.style.fontSize = ptSize;
-            span.appendChild(sel.getRangeAt(0).extractContents());
-            sel.getRangeAt(0).insertNode(span);
-            if (triggerInput) this.handleInput();
-        } else {
-            this.getAllEditorBodies().forEach(b => {
-                b.style.fontSize = ptSize;
-            });
-            if (triggerInput) this.handleInput();
-        }
+        if (triggerInput) this.restoreRange();
+        this.applyFontStyle('fontSize', ptSize, triggerInput);
+        if (triggerInput) this.handleInput();
 
         const sizeSelect = document.getElementById('font-size-select');
         if (sizeSelect) {
@@ -4315,8 +4362,7 @@ export class DocumentEngine {
      * ------------------------------------------------------------- */
 
     execute(command, value = null) {
-        const active = this.getActiveEditor();
-        if (active) active.focus();
+        this.restoreRange();
         document.execCommand(command, false, value);
         this.handleInput();
     }
@@ -4416,6 +4462,7 @@ export class DocumentEngine {
     }
 
     newBlankDocument() {
+        this.sources = [];
         this.setTitle('Dokumen Baru Tanpa Judul.docx');
         this.customHeaderText = '';
         this.customFooterText = '';
@@ -4477,10 +4524,25 @@ export class DocumentEngine {
     }
 
     insertChecklist(itemText = 'Poin tugas / tindak lanjut...') {
-        const active = this.getActiveEditor();
-        if (active) active.focus();
-        const html = `<div class="task-item flex items-center gap-2 my-1.5"><input type="checkbox" class="task-checkbox rounded border-gray-400 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"> <span>${this.escapeHtml(itemText)}</span></div><p><br></p>`;
-        this.insertAtCursor(html);
+        const range = this.restoreRange();
+        if (!range) return;
+        const body = this.rangeBody(range);
+        const rows = [...body.querySelectorAll('p, li, h1, h2, h3, h4, h5, h6')]
+            .filter(row => range.intersectsNode(row));
+        if (!rows.length) {
+            this.insertAtCursor('<div class="task-item"><input type="checkbox" class="task-checkbox"> ' +
+                this.escapeHtml(range.toString() || itemText) + '</div>', true);
+            return;
+        }
+        this.recordHistory();
+        for (const row of rows) {
+            if (row.querySelector('.task-checkbox')) continue;
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'task-checkbox';
+            row.prepend(checkbox, ' ');
+        }
+        this.finishInsertion(rows.at(-1));
     }
 
     /* -------------------------------------------------------------
@@ -4488,72 +4550,8 @@ export class DocumentEngine {
      * Supports: APA 7th, IEEE, Harvard, MLA 9th, Chicago 17th, Vancouver
      * ------------------------------------------------------------- */
 
-    loadSavedSources() {
-        try {
-            const raw = localStorage.getItem('velscribe_citation_sources');
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed)) return parsed;
-            }
-        } catch (e) {}
-
-        return [];
-    }
-
-    sampleSources() {
-        return [
-            {
-                id: 'src-sugiyono-2024',
-                type: 'book',
-                title: 'Metode Penelitian Kuantitatif, Kualitatif, dan R&D',
-                author: 'Sugiyono',
-                year: '2024',
-                publisher: 'Alfabeta',
-                city: 'Bandung',
-                journal: '',
-                volume: '',
-                issue: '',
-                pages: '350',
-                doi: '',
-                url: ''
-            },
-            {
-                id: 'src-santoso-2024',
-                type: 'journal',
-                title: 'Implementasi Sistem Kendali Kualitas Air pada Prototipe Pengolahan Limbah Tekstil Berbasis Sensor TCS34725 dan ESP32',
-                author: 'Santoso, Budi & Pratama, Aditya',
-                year: '2024',
-                publisher: '',
-                city: '',
-                journal: 'Jurnal Rekayasa Sistem dan Teknologi Informasi',
-                volume: '8',
-                issue: '2',
-                pages: '112-120',
-                doi: '10.29207/resti.v8i2.5678',
-                url: 'https://doi.org/10.29207/resti.v8i2.5678'
-            },
-            {
-                id: 'src-pressman-2020',
-                type: 'book',
-                title: "Software Engineering: A Practitioner's Approach (9th Edition)",
-                author: 'Pressman, Roger S. & Maxim, Bruce R.',
-                year: '2020',
-                publisher: 'McGraw-Hill Education',
-                city: 'New York',
-                journal: '',
-                volume: '',
-                issue: '',
-                pages: '980',
-                doi: '',
-                url: ''
-            }
-        ];
-    }
-
     saveSources() {
-        try {
-            localStorage.setItem('velscribe_citation_sources', JSON.stringify(this.sources || []));
-        } catch (e) {}
+        this.handleInput();
     }
 
     getSources() {
@@ -4753,8 +4751,10 @@ export class DocumentEngine {
         if (typeof sourceOrData === 'string') {
             source = this.getSource(sourceOrData);
         }
-        if (!source) return;
+        if (!source?.title || !source?.author) return;
 
+        if (this.history) this.recordHistory();
+        range ??= this.rememberRange();
         source = this.addSource(source);
         const style = this.citationStyle || 'apa';
 
@@ -4792,6 +4792,7 @@ export class DocumentEngine {
 
     insertCitation(author, year, title, source) {
         // Backwards compatible method
+        if (!title?.trim() || !author?.trim()) return;
         const src = {
             id: 'src-' + Date.now(),
             type: 'journal',
@@ -5188,8 +5189,6 @@ ${entriesHtml}    </div>
 
     insertImage(src, alt = '') {
         if (!src) return;
-        const active = this.getActiveEditor();
-        if (active) active.focus();
 
         const figure = document.createElement('figure');
         figure.className = 'my-6 text-center';
@@ -5212,18 +5211,10 @@ ${entriesHtml}    </div>
             figure.appendChild(figcaption);
         }
 
-        const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0 && active?.contains(sel.anchorNode)) {
-            sel.getRangeAt(0).insertNode(figure);
-        } else if (active) {
-            active.appendChild(figure);
-        }
-        this.handleInput();
+        this.insertAtCursor(figure);
     }
 
     insertTable(rows = 3, cols = 3) {
-        const active = this.getActiveEditor();
-        if (active) active.focus();
 
         const table = document.createElement('table');
         table.className = 'w-full border-collapse my-4 border border-gray-300 dark:border-gray-700 text-sm';
@@ -5252,67 +5243,63 @@ ${entriesHtml}    </div>
         }
         table.appendChild(tbody);
 
-        const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0 && active?.contains(sel.anchorNode)) {
-            sel.getRangeAt(0).insertNode(table);
-        } else if (active) {
-            active.appendChild(table);
-        }
-        this.handleInput();
+        this.insertAtCursor(table);
     }
 
     insertLink(url, text = null) {
-        if (!url) return;
-        const active = this.getActiveEditor();
-        if (active) active.focus();
-        const sel = window.getSelection();
-        if (sel && sel.isCollapsed && text && active) {
-            const a = document.createElement('a');
-            a.href = url;
-            a.textContent = text;
-            a.target = '_blank';
-            a.className = 'text-blue-600 dark:text-blue-400 underline';
-            sel.getRangeAt(0).insertNode(a);
-        } else {
-            this.execute('createLink', url);
-        }
-        this.handleInput();
+        const address = sourceUrl(url);
+        if (!address) return false;
+        const anchor = document.createElement('a');
+        anchor.href = address;
+        anchor.textContent = text || this.rememberRange()?.toString() || url;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        anchor.className = 'text-blue-600 dark:text-blue-400 underline';
+        this.insertAtCursor(anchor, true);
+        return true;
     }
 
-    insertAtCursor(htmlText) {
-        const active = this.getActiveEditor();
-        if (active) active.focus();
-        const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0 && active?.contains(sel.anchorNode)) {
-            const range = sel.getRangeAt(0);
-            const temp = document.createElement('div');
-            temp.innerHTML = htmlText;
-            const frag = document.createDocumentFragment();
-            while (temp.firstChild) {
-                frag.appendChild(temp.firstChild);
-            }
-            range.insertNode(frag);
-        } else if (active) {
-            active.innerHTML += htmlText;
-        }
+    insertAtCursor(content, replace = false) {
+        const range = this.restoreRange();
+        if (!range) return;
+        if (this.history) this.recordHistory();
+        const fragment = document.createDocumentFragment();
+        if (typeof content === 'string') {
+            const template = document.createElement('template');
+            template.innerHTML = content;
+            fragment.append(template.content);
+        } else fragment.append(content);
+        const last = fragment.lastChild;
+        if (!last) return;
+        if (replace) range.deleteContents();
+        else range.collapse(false);
+
+        // Block elements inside a paragraph would move on HTML reparse.
+        const start = range.startContainer;
+        const block = (start.nodeType === 1 ? start : start.parentElement)?.closest('p,h1,h2,h3,h4,h5,h6');
+        if (block && fragment.querySelector('table,figure,div,p,section,ul,ol')) {
+            const tail = range.cloneRange();
+            tail.setEnd(block, block.childNodes.length);
+            const right = document.createElement('p');
+            right.append(tail.extractContents());
+            if (!right.hasChildNodes()) right.append(document.createElement('br'));
+            block.after(fragment, right);
+        } else range.insertNode(fragment);
+        this.finishInsertion(last);
+    }
+
+    finishInsertion(last) {
+        const range = document.createRange();
+        range.setStartAfter(last);
+        range.collapse(true);
+        this.savedRange = range.cloneRange();
+        this.restoreRange(range);
+        (last.nodeType === 1 ? last : last.parentElement)?.scrollIntoView?.({ block: 'nearest' });
         this.handleInput();
     }
 
     replaceSelectedText(newText) {
-        const active = this.getActiveEditor();
-        if (active) active.focus();
-        const sel = window.getSelection();
-        if (!sel || sel.rangeCount === 0 || !active?.contains(sel.anchorNode)) return;
-        const range = sel.getRangeAt(0);
-        range.deleteContents();
-        const frag = document.createDocumentFragment();
-        const temp = document.createElement('div');
-        temp.innerHTML = newText;
-        while (temp.firstChild) {
-            frag.appendChild(temp.firstChild);
-        }
-        range.insertNode(frag);
-        this.handleInput();
+        if (this.rememberRange()?.collapsed === false) this.insertAtCursor(newText, true);
     }
 
     getSelectionState() {
@@ -5466,7 +5453,7 @@ ${entriesHtml}    </div>
             onComplete: () => {
                 this.restoreHistoryCaret(caret);
                 this.saveToLocalStorage();
-                this.onSaveStateChange('Tersimpan di lokal');
+                this.onDirty?.();
             },
         });
         // A streamed document has only its first sheet immediately; keep shortcuts
@@ -5518,19 +5505,66 @@ ${entriesHtml}    </div>
         }
     }
 
-    updateStats() {
-        const bodies = this.getAllEditorBodies();
-        let fullText = '';
-        bodies.forEach(b => {
-            fullText += (b.innerText || b.textContent || '') + '\n\n';
-        });
+    resumePoint() {
+        const clean = this.manuscriptText();
+        const point = { words: clean.match(/\S+/g)?.length || 0 };
+        const range = this.rememberRange();
+        const body = this.rangeBody(range);
+        if (!body) return point;
+        const prefix = document.createRange();
+        prefix.selectNodeContents(body);
+        prefix.setEnd(range.endContainer, range.endOffset);
+        const previous = this.getAllEditorBodies().slice(0, this.getAllEditorBodies().indexOf(body));
+        const text = previous.map(el => el.textContent).join('') + prefix.toString();
+        point.offset = text.length;
+        point.anchor = text.slice(-30).trim();
+        const node = range.endContainer;
+        const block = (node.nodeType === 1 ? node : node.parentElement)?.closest('p,li,h1,h2,h3,h4,h5,h6,blockquote,td,th');
+        point.line = (block?.textContent.trim() || '').slice(-180);
+        return point;
+    }
 
-        const cleanText = fullText.trim();
+    restoreResumePoint(point) {
+        if (!Number.isInteger(point?.offset) || point.offset < 0 || this.dirty) return;
+        let remaining = point.offset;
+        let previous = '';
+        for (const body of this.getAllEditorBodies()) {
+            const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+                const node = walker.currentNode;
+                if (remaining <= node.length) {
+                    if ((previous + node.data.slice(0, remaining)).slice(-30).trim() !== point.anchor) return;
+                    const range = document.createRange();
+                    const chip = node.parentElement.closest('[contenteditable="false"]');
+                    if (chip) range.setStartAfter(chip);
+                    else range.setStart(node, remaining);
+                    range.collapse(true);
+                    this.restoreRange(range);
+                    node.parentElement.scrollIntoView({ block: 'center' });
+                    return;
+                }
+                remaining -= node.length;
+                previous = (previous + node.data).slice(-30);
+            }
+        }
+    }
+
+    manuscriptText() {
+        return this.getAllEditorBodies().map(body => {
+            const copy = body.cloneNode(true);
+            copy.querySelectorAll('header,footer,.table-of-contents,.toc-container,.toc-header,.toc-item,[data-toc],.page-break,[data-placeholder],del').forEach(el => el.remove());
+            copy.querySelectorAll('p,div,li,h1,h2,h3,h4,h5,h6,br,tr,td,th').forEach(el => el.after('\n'));
+            return copy.textContent.trim();
+        }).join('\n').trim();
+    }
+
+    updateStats() {
+        const cleanText = this.manuscriptText();
         const charCount = cleanText.length;
         const words = cleanText ? cleanText.split(/\s+/).filter(Boolean) : [];
         const wordCount = words.length;
 
-        const paragraphs = cleanText ? cleanText.split(/\n\s*\n/).filter(Boolean) : [];
+        const paragraphs = cleanText.split(/\n+/).filter(p => p.trim());
         const paragraphCount = paragraphs.length;
 
         const sentences = cleanText ? cleanText.split(/[.!?]+/).filter(Boolean) : [];
@@ -5543,7 +5577,8 @@ ${entriesHtml}    </div>
             ? this.pendingChunks.totalPages
             : Math.max(pageSheets.length, 1);
 
-        this.onStatsChange({
+        const stats = {
+            charsNoSpaces: cleanText.replace(/\s+/g, '').length,
             wordCount,
             charCount,
             sentenceCount,
@@ -5552,7 +5587,9 @@ ${entriesHtml}    </div>
             readingTime: `${readingTimeMinutes} min baca`,
             pageCount,
             activePage: this.activePageIndex || 1,
-        });
+        };
+        this.onStatsChange(stats);
+        return stats;
     }
 
     updateOutline() {
@@ -5649,6 +5686,7 @@ ${entriesHtml}    </div>
                     format,
                     header_text: this.customHeaderText,
                     footer_text: this.customFooterText,
+                    page_number_format: this.showPageNumber ? this.pageNumberFormat : 'off',
                     paper_size: this.currentPaperSize,
                     width_mm: this.getDocumentWidthMm(),
                     height_mm: this.getDocumentHeightMm(),
@@ -5782,103 +5820,159 @@ ${entriesHtml}    </div>
         window.URL.revokeObjectURL(url);
     }
 
+    editorSettings() {
+        return {
+            sources: this.sources,
+            citationStyle: this.citationStyle,
+            format: this.currentFormat,
+            marginPreset: this.currentMarginPreset,
+            margins: this.currentMargins,
+            paperSize: this.currentPaperSize,
+            orientation: this.currentOrientation,
+            customWidthMm: this.customWidthMm,
+            customHeightMm: this.customHeightMm,
+            lineSpacing: this.currentLineSpacing,
+            paragraphSpacing: this.paragraphSpacing,
+            paragraphIndent: this.paragraphIndent,
+            columns: this.columns || 1,
+            hyphenation: this.hyphenation || 'none',
+            tabStops: this.tabStops || [],
+            defaultTabStop: this.defaultTabStop || 1.27,
+            watermark: this.watermark || null,
+            pageColor: this.pageColor || '#ffffff',
+            pageBorder: this.pageBorder || null,
+            lineNumbers: this.lineNumbers || 'none',
+            multiplePagesMode: this.multiplePagesMode || 'normal',
+            verticalAlign: this.verticalAlign || 'top',
+            differentOddEven: this.differentOddEven || false,
+            edgeHeader: this.edgeHeader || 1.5,
+            edgeFooter: this.edgeFooter || 1.5,
+            customHeaderText: this.customHeaderText || '',
+            customFooterText: this.customFooterText || '',
+            differentFirstPage: this.differentFirstPage || false,
+            pageNumberFormat: this.pageNumberFormat || 'full',
+            showPageNumber: this.showPageNumber !== false,
+            startPageNumber: this.startPageNumber || 1,
+        };
+    }
+
+    get draftKey() {
+        return 'velscribe_document_state:' + (window.currentDocUuid || 'new');
+    }
+
     saveToLocalStorage() {
-        if (this.isChunkLoading) {
-            // Defer auto-save until progressive chunk rendering finishes
-            return;
-        }
+        if (this.isChunkLoading || this.restoring || !this.dirty) return false;
         try {
-            const data = {
-                title: this.getTitle(),
-                content: this.getContent(),
-                format: this.currentFormat,
-                marginPreset: this.currentMarginPreset,
-                margins: this.currentMargins,
-                paperSize: this.currentPaperSize,
-                orientation: this.currentOrientation,
-                customWidthMm: this.customWidthMm,
-                customHeightMm: this.customHeightMm,
-                lineSpacing: this.currentLineSpacing,
-                paragraphSpacing: this.paragraphSpacing,
-                paragraphIndent: this.paragraphIndent,
-                columns: this.columns || 1,
-                hyphenation: this.hyphenation || 'none',
-                tabStops: this.tabStops || [],
-                defaultTabStop: this.defaultTabStop || 1.27,
-                watermark: this.watermark || null,
-                pageColor: this.pageColor || '#ffffff',
-                pageBorder: this.pageBorder || null,
-                lineNumbers: this.lineNumbers || 'none',
-                multiplePagesMode: this.multiplePagesMode || 'normal',
-                verticalAlign: this.verticalAlign || 'top',
-                differentOddEven: this.differentOddEven || false,
-                edgeHeader: this.edgeHeader || 1.5,
-                edgeFooter: this.edgeFooter || 1.5,
-                customHeaderText: this.customHeaderText || '',
-                customFooterText: this.customFooterText || '',
-                differentFirstPage: this.differentFirstPage || false,
-                pageNumberFormat: this.pageNumberFormat || 'full',
-                showPageNumber: this.showPageNumber !== false,
-                startPageNumber: this.startPageNumber || 1,
-                savedAt: new Date().toISOString(),
-            };
-            if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.setItem === 'function') {
-                localStorage.setItem('velscribe_document_state', JSON.stringify(data));
-            }
-        } catch (e) {
-            console.warn('LocalStorage save error:', e);
+            localStorage.setItem(this.draftKey, JSON.stringify({
+                ...this.editorSettings(), title: this.getTitle(), content: this.getContent(),
+                version: window.currentDocVersion, savedAt: new Date().toISOString(),
+            }));
+            return true;
+        } catch {
+            return false;
         }
     }
 
-    loadFromLocalStorage() {
+    restoreSettings(data = {}) {
+        this.restoring = true;
         try {
-            if (typeof localStorage === 'undefined' || !localStorage || typeof localStorage.getItem !== 'function') return false;
-            const raw = localStorage.getItem('velscribe_document_state');
-            if (!raw) return false;
-            const data = JSON.parse(raw);
-            if (data && data.content) {
-                this.customHeaderText = data.customHeaderText || '';
-                this.customFooterText = data.customFooterText || '';
-                this.differentFirstPage = Boolean(data.differentFirstPage);
-                this.pageNumberFormat = data.pageNumberFormat || 'full';
-                this.showPageNumber = data.showPageNumber !== false;
-                this.startPageNumber = parseInt(data.startPageNumber, 10) || 1;
-                this.setTitle(data.title || 'Dokumen Tanpa Judul');
-                this.setFormatBadge(data.format || 'docx');
-                if (data.paperSize) this.setPaperSize(data.paperSize, data.customWidthMm, data.customHeightMm);
-                if (data.orientation) this.setOrientation(data.orientation);
-                if (data.margins) this.setCustomMargins(data.margins);
-                else if (data.marginPreset) this.setMarginPreset(data.marginPreset, false);
-                if (data.lineSpacing) this.setLineSpacing(data.lineSpacing, false);
-                if (data.paragraphSpacing) this.paragraphSpacing = data.paragraphSpacing;
-                if (data.paragraphIndent) this.paragraphIndent = data.paragraphIndent;
-                if (data.columns) this.setColumns(data.columns);
-                if (data.hyphenation) this.setHyphenation(data.hyphenation);
-                if (data.tabStops) this.setTabStops(data.tabStops, data.defaultTabStop || 1.27);
-                if (data.multiplePagesMode) this.multiplePagesMode = data.multiplePagesMode;
-                if (data.verticalAlign) this.verticalAlign = data.verticalAlign;
-                if (data.differentOddEven !== undefined) this.differentOddEven = Boolean(data.differentOddEven);
-                if (data.watermark) this.setWatermark(data.watermark);
-                if (data.pageColor) this.setPageColor(data.pageColor);
-                if (data.pageBorder) this.setPageBorder(data.pageBorder);
-                if (data.lineNumbers) this.setLineNumbers(data.lineNumbers);
-
-                this.setContent(data.content);
-                return true;
-            }
-        } catch (e) {
-            console.warn('LocalStorage load error:', e);
+            this.sources = Array.isArray(data.sources) ? data.sources : [];
+            this.citationStyle = data.citationStyle || 'apa';
+            this.setMarginPreset('normal', false);
+            this.setOrientation(data.orientation || 'portrait');
+            this.setColumns(data.columns || 1);
+            this.setWatermark(data.watermark || null);
+            const orientation = document.getElementById('layout-orientation');
+            if (orientation) orientation.value = this.currentOrientation;
+            this.customHeaderText = data.customHeaderText || '';
+            this.customFooterText = data.customFooterText || '';
+            this.differentFirstPage = Boolean(data.differentFirstPage);
+            this.pageNumberFormat = data.pageNumberFormat || 'full';
+            this.showPageNumber = data.showPageNumber !== false;
+            this.startPageNumber = parseInt(data.startPageNumber, 10) || 1;
+            this.setFormatBadge(data.format || 'docx');
+            if (data.paperSize) this.setPaperSize(data.paperSize, data.customWidthMm, data.customHeightMm);
+            if (data.marginPreset && data.marginPreset !== 'custom') this.setMarginPreset(data.marginPreset, false);
+            else if (data.margins) this.setCustomMargins(data.margins);
+            if (data.lineSpacing) this.setLineSpacing(data.lineSpacing, false);
+            if (data.paragraphSpacing) this.paragraphSpacing = data.paragraphSpacing;
+            if (data.paragraphIndent) this.paragraphIndent = data.paragraphIndent;
+            if (data.hyphenation) this.setHyphenation(data.hyphenation);
+            if (data.tabStops) this.setTabStops(data.tabStops, data.defaultTabStop || 1.27);
+            if (data.multiplePagesMode) this.multiplePagesMode = data.multiplePagesMode;
+            if (data.verticalAlign) this.verticalAlign = data.verticalAlign;
+            if (data.differentOddEven !== undefined) this.differentOddEven = Boolean(data.differentOddEven);
+            if (data.pageColor) this.setPageColor(data.pageColor);
+            if (data.pageBorder) this.setPageBorder(data.pageBorder);
+            if (data.lineNumbers) this.setLineNumbers(data.lineNumbers);
+        } finally {
+            this.restoring = false;
         }
-        return false;
+    }
+
+    startDocument(settings, serverTime) {
+        clearTimeout(this.autoSaveTimer);
+        this.history = [];
+        this.historyIndex = -1;
+        this.dirty = false;
+        this.savedRange = null;
+        this.restoreSettings(settings);
+        this.recordHistory();
+        this.onSaveStateChange(window.currentDocUuid ? 'Tersimpan di server' : 'Belum disimpan');
+        this.offerDraft(serverTime);
+    }
+
+    offerDraft(serverTime) {
+        for (const id of ['btn-restore-draft', 'dropdown-btn-restore-draft']) {
+            const button = document.getElementById(id);
+            if (button) {
+                button.classList.add('hidden');
+                button.onclick = null;
+            }
+        }
+        let draft;
+        try {
+            draft = JSON.parse(localStorage.getItem(this.draftKey));
+        } catch {
+            return;
+        }
+        if (!draft?.content || (serverTime && Date.parse(draft.savedAt) <= Date.parse(serverTime))) return;
+        const documentKey = this.draftKey;
+        const recover = () => {
+            if (documentKey !== this.draftKey) return;
+            for (const id of ['btn-restore-draft', 'dropdown-btn-restore-draft']) {
+                document.getElementById(id)?.classList.add('hidden');
+            }
+            this.restoreSettings(draft);
+            this.setTitle(draft.title);
+            this.setContent(draft.content);
+            this.handleInput();
+        };
+        if (window.confirm('Ada draf lokal yang lebih baru. Pulihkan untuk disimpan ke server?')) recover();
+        else {
+            for (const id of ['btn-restore-draft', 'dropdown-btn-restore-draft']) {
+                const button = document.getElementById(id);
+                if (!button) continue;
+                button.classList.remove('hidden');
+                button.onclick = recover;
+            }
+        }
     }
 
     getTitle() {
         return this.titleInput ? this.titleInput.value.trim() : 'Dokumen Tanpa Judul';
     }
 
+    updateBrowserTitle() {
+        const name = this.getTitle();
+        const label = !name || name === 'Document1' ? 'Editor Naskah' : name;
+        document.title = label + ' | Sahabat Penelitian';
+    }
+
     setTitle(title) {
         if (this.titleInput) {
             this.titleInput.value = title;
+            this.updateBrowserTitle();
         }
         // Do not force document title into header if no custom header has been set
         if (this.customHeaderText && this.customHeaderText.trim()) {
@@ -5912,6 +6006,7 @@ ${entriesHtml}    </div>
     }
 
     setContent(html, record = true, options = {}) {
+        this.savedRange = null;
         this.lastLoadedFullHtml = html;
         if (this.pagesWrapper) {
             const renderPromise = this.renderPaginatedDocument(html, options);

@@ -11,6 +11,30 @@ use Tests\TestCase;
 
 class AiStudioBlackBoxTest extends TestCase
 {
+    public function test_connection_counts_only_include_enabled_providers_and_distinguish_demo_from_verified(): void
+    {
+        AiProvider::factory()->create(['api_key' => 'sk-demo-example', 'status' => 'connected', 'last_tested_at' => now()]);
+        foreach ([
+            ['connected', now(), true],
+            ['connected', null, true],
+            ['error', now(), true],
+            ['connected', now(), false],
+        ] as [$state, $testedAt, $enabled]) {
+            AiProvider::factory()->create([
+                'api_key' => null,
+                'status' => $state,
+                'last_tested_at' => $testedAt,
+                'is_active' => $enabled,
+            ]);
+        }
+
+        $response = $this->get('/panel/ai-studio?tab=connections')->assertOk();
+        $this->assertEquals(
+            ['demo' => 1, 'ready' => 1, 'failed' => 1, 'untested' => 1],
+            $response->viewData('connectionCounts')->all()
+        );
+    }
+
     /**
      * Black-box BB01: Panel layout sidebar renders AI Studio navigation links and badges.
      */
@@ -22,7 +46,7 @@ class AiStudioBlackBoxTest extends TestCase
         // Sidebar should contain AI Studio group and items
         $response->assertSee('AI Studio', false);
         $response->assertSee('Koneksi Provider', false);
-        $response->assertSee('Chat Studio AI', false);
+        $response->assertSee('Obrolan AI Studio', false);
         $response->assertSee(route('panel.ai-studio.index', ['tab' => 'connections']), false);
         $response->assertSee(route('panel.ai-studio.index', ['tab' => 'chat']), false);
     }
@@ -37,7 +61,7 @@ class AiStudioBlackBoxTest extends TestCase
         $resIndex->assertStatus(200);
         $resIndex->assertSee('AI Studio');
         $resIndex->assertSee('Koneksi Provider');
-        $resIndex->assertSee('Chat AI Studio');
+        $resIndex->assertSee('Obrolan AI Studio');
 
         // Connections redirect
         $resConn = $this->get('/panel/ai-studio/connections');
@@ -59,7 +83,7 @@ class AiStudioBlackBoxTest extends TestCase
         // Metrics
         $response->assertSee('Total Provider');
         $response->assertSee('Provider Aktif');
-        $response->assertSee('Model Terhubung');
+        $response->assertSee('Model Terdaftar');
 
         // Table
         $response->assertSee('id="providers-table-body"', false);
@@ -206,7 +230,7 @@ class AiStudioBlackBoxTest extends TestCase
             'message',
             'latency_ms',
         ]);
-        $this->assertTrue($response->json('success'));
+        $response->assertJson(['success' => false, 'demo' => true]);
     }
 
     /**
@@ -446,7 +470,7 @@ class AiStudioBlackBoxTest extends TestCase
         $response->assertStatus(200);
 
         // Container is hidden by default for "Tambah Provider Baru"
-        $response->assertSee('id="container-provider-models" class="space-y-3 pt-3 border-t border-blue-100 dark:border-blue-900/40 hidden"', false);
+        $response->assertSee('id="container-provider-models" class="space-y-3 pt-3 border-t border-rule hidden"', false);
 
         // Search input for multiple choice models
         $response->assertSee('id="model-search-input"', false);
@@ -562,11 +586,11 @@ class AiStudioBlackBoxTest extends TestCase
         $response = $this->get('/panel/ai-studio?tab=connections');
         $response->assertStatus(200);
 
-        // Modal container with rose borders and shadows
+        // Destructive actions use the editorial warning palette.
         $response->assertSee('id="modal-custom-delete-alert"', false);
-        $response->assertSee('border-2 border-rose-300 dark:border-rose-900/70', false);
-        $response->assertSee('bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400', false);
-        $response->assertSee('bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200', false);
+        $response->assertSee('border-2 border-rule', false);
+        $response->assertSee('bg-annotation text-editorial', false);
+        $response->assertSee('bg-annotation border border-rule', false);
         $response->assertSee('bg-rose-600 hover:bg-rose-700', false);
         $response->assertSee('id="btn-confirm-delete-action"', false);
         $response->assertSee('Konfirmasi Hapus Provider AI', false);
@@ -769,8 +793,8 @@ class AiStudioBlackBoxTest extends TestCase
 
         // Assert pagination bar summary and page link
         $responsePage1->assertSee('Menampilkan', false);
-        $responsePage1->assertSee('sampai <span class="font-bold text-slate-800 dark:text-slate-200">5</span>', false);
-        $responsePage1->assertSee('provider terhubung', false);
+        $responsePage1->assertSee('sampai <span class="font-bold text-ink">5</span>', false);
+        $responsePage1->assertSee('</span> provider', false);
         $responsePage1->assertSee('id="providers-pagination-container"', false);
         $responsePage1->assertSee('page=2', false);
         $responsePage1->assertSee('tab=connections', false);
@@ -778,7 +802,7 @@ class AiStudioBlackBoxTest extends TestCase
         // 2. Second Page (Page 2)
         $responsePage2 = $this->get('/panel/ai-studio?tab=connections&page=2');
         $responsePage2->assertStatus(200);
-        $responsePage2->assertSee('Menampilkan <span class="font-bold text-slate-800 dark:text-slate-200">6</span>', false);
+        $responsePage2->assertSee('Menampilkan <span class="font-bold text-ink">6</span>', false);
         $responsePage2->assertSee('tab=connections', false);
     }
 
@@ -836,7 +860,7 @@ class AiStudioBlackBoxTest extends TestCase
         $responseConn->assertStatus(200);
 
         // Responsive grid and overflow classes on connections tab
-        $responseConn->assertSee('grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4', false);
+        $responseConn->assertSee('class="provider-stats"', false);
         $responseConn->assertSee('overflow-x-auto', false);
         $responseConn->assertSee('fa-microchip', false);
         $responseConn->assertSee('fa-plug', false);
@@ -848,7 +872,7 @@ class AiStudioBlackBoxTest extends TestCase
 
         // Responsive grid and heights on chat tab
         $responseChat->assertSee('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:flex', false);
-        $responseChat->assertSee('h-[520px] sm:h-[600px] lg:h-[680px]', false);
+        $responseChat->assertSee('chat-reader', false);
         $responseChat->assertSee('fa-paper-plane', false);
         $responseChat->assertSee('fa-arrows-rotate', false);
 
@@ -1110,16 +1134,8 @@ class AiStudioBlackBoxTest extends TestCase
         ];
 
         $response = $this->postJson('/panel/ai-studio/chat/send', $payload);
-        $response->assertStatus(200);
-
-        $data = $response->json();
-        $this->assertTrue($data['success']);
-        $this->assertNotEmpty($data['assistant_message']['content']);
-
-        // Verify database assistant record is non-empty
-        $lastAssistantMsg = AiChatMessage::where('role', 'assistant')->latest('id')->first();
-        $this->assertNotNull($lastAssistantMsg);
-        $this->assertNotEmpty($lastAssistantMsg->content);
+        $response->assertStatus(502)->assertJson(['success' => false]);
+        $this->assertFalse(AiChatMessage::where('role', 'assistant')->exists());
     }
 
     /**

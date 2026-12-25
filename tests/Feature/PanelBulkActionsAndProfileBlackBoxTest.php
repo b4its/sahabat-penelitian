@@ -77,9 +77,9 @@ class PanelBulkActionsAndProfileBlackBoxTest extends TestCase
 
         // 2. Must contain custom themed delete modal with red accents ("ada unsur merahnya")
         $response->assertSee('id="modal-custom-delete-alert"', false);
-        $response->assertSee('border-2 border-rose-300 dark:border-rose-900/70', false);
-        $response->assertSee('bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400', false);
-        $response->assertSee('bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200', false);
+        $response->assertSee('border-2 border-rule', false);
+        $response->assertSee('bg-annotation text-editorial', false);
+        $response->assertSee('bg-annotation border border-rule', false);
         $response->assertSee('bg-rose-600 hover:bg-rose-700', false);
         $response->assertSee('id="btn-confirm-delete-action"', false);
         $response->assertSee('Konfirmasi Hapus Naskah', false);

@@ -1,3 +1,6 @@
+import { bindVersionComparison } from './version-comparison.js';
+import { trackEdit } from './track-edit.js';
+
 /**
  * Sahabat Penelitian Word Tools Suite
  * Integrates Microsoft Word parity features into the web workspace:
@@ -14,12 +17,53 @@ export class WordToolsSuite {
         this.engine = engine;
         this.uiController = uiController;
         this.isTrackChangesActive = false;
-        this.creatingDocument = null;
-        this.saving = false;
+        this.saveTimer = null;
+        this.pendingSave = null;
         this.isLocked = false;
     }
 
     bind() {
+        this.revision = 0;
+        this.engine.onDirty = () => {
+            if (this.isLocked) return;
+            this.revision++;
+            this.engine.dirty = true;
+            this.engine.onSaveStateChange('Perubahan belum tersimpan');
+            clearTimeout(this.saveTimer);
+            if (this.autoSaveEnabled !== false) {
+                this.saveTimer = setTimeout(() => this.saveDocument('Simpan otomatis', true), 1500);
+            } else {
+                this.engine.onSaveStateChange(this.engine.saveToLocalStorage() ? 'Tersimpan lokal saja' : 'Belum tersimpan');
+            }
+        };
+        this.engine.titleInput?.addEventListener('input', () => {
+            this.engine.updateBrowserTitle();
+            this.engine.handleInput();
+        });
+        document.getElementById('document-save-status')?.addEventListener('click', () => this.saveDocument());
+        window.addEventListener('beforeunload', event => {
+            if (!this.engine.dirty) return;
+            this.engine.saveToLocalStorage();
+            event.preventDefault();
+            event.returnValue = '';
+        });
+        // Wait for the first document ID before following links out of the editor.
+        document.addEventListener('click', async event => {
+            const link = event.target.closest?.('a[href]');
+            if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey ||
+                event.shiftKey || event.metaKey || event.altKey || link.hasAttribute('download') ||
+                (link.target && link.target !== '_self') || link.origin !== location.origin ||
+                link.getAttribute('href').startsWith('#') || !this.engine.dirty || this.autoSaveEnabled === false) return;
+            event.preventDefault();
+            const saved = this.pendingSave ? await this.pendingSave : await this.saveDocument('Simpan otomatis', true);
+            if (!saved) return;
+            if (this.engine.dirty && !await this.saveDocument('Simpan otomatis', true)) return;
+            if (!this.engine.dirty) location.assign(link.href);
+        });
+        window.addEventListener('online', () => {
+            if (this.engine.dirty) this.saveDocument('Simpan otomatis', true);
+        });
+        if (window.hasProtection) this.setLockState(true, window.protectionMode);
         document.querySelector('[data-action="save-document"]')?.addEventListener('click', () => this.saveDocument());
         this.bindTrackChanges();
         this.bindCompareModal();
@@ -35,6 +79,7 @@ export class WordToolsSuite {
     }
 
     async apiPost(url, data) {
+        const body = JSON.stringify(data);
         const res = await fetch(url, {
             method: 'POST',
             headers: {
@@ -43,7 +88,9 @@ export class WordToolsSuite {
                 'X-CSRF-TOKEN': this.getCsrfToken(),
                 'X-Requested-With': 'XMLHttpRequest',
             },
-            body: JSON.stringify(data),
+            body,
+            // Keep short saves alive during reloads, below the browser's 64 KiB quota.
+            keepalive: url.startsWith('/api/documents/server/') && new Blob([body]).size < 60000,
         });
         return res.json();
     }
@@ -62,6 +109,24 @@ export class WordToolsSuite {
      * 1. TRACK CHANGES & REVISIONS (ACCEPT / REJECT)
      * ------------------------------------------------------------- */
     bindTrackChanges() {
+        const container = this.engine.pagesWrapper || this.engine.editorEl;
+        container?.addEventListener('beforeinput', event => {
+            if (this.isTrackChangesActive && !this.isLocked) trackEdit(event, this.engine);
+        });
+        document.getElementById('btn-puebi-check')?.addEventListener('click', async () => {
+            const result = document.getElementById('puebi-result');
+            result.textContent = 'Memeriksa ejaan...';
+            result.parentElement.showModal();
+            try {
+                const data = await this.apiPost('/api/documents/proofing/check', { html: this.engine.getContent() || '<p></p>' });
+                if (!data.success) throw new Error();
+                result.textContent = data.suggestions.length
+                    ? data.suggestions.map(item => item.original + ' → ' + item.suggestion).join('\n')
+                    : 'Tidak ada temuan dari aturan ejaan yang tersedia.';
+            } catch {
+                result.textContent = 'Pemeriksaan ejaan gagal. Periksa koneksi lalu coba lagi.';
+            }
+        });
         const toggleBtn = document.getElementById('btn-toggle-track-changes');
         const indicator = document.getElementById('track-changes-indicator');
         const acceptAllBtn = document.getElementById('btn-review-accept-all');
@@ -87,6 +152,10 @@ export class WordToolsSuite {
                 try {
                     const content = this.engine.getContent();
                     const data = await this.apiPost('/api/documents/review/accept-all', { html: content });
+                    if (content !== this.engine.getContent()) {
+                        this.uiController.showToast('Naskah berubah. Jalankan kembali peninjauan.', 'warning');
+                        return;
+                    }
                     if ((data.success || data.status === 'success') && data.html !== undefined) {
                         this.engine.setContent(data.html);
                         this.engine.handleInput();
@@ -104,6 +173,10 @@ export class WordToolsSuite {
                 try {
                     const content = this.engine.getContent();
                     const data = await this.apiPost('/api/documents/review/reject-all', { html: content });
+                    if (content !== this.engine.getContent()) {
+                        this.uiController.showToast('Naskah berubah. Jalankan kembali peninjauan.', 'warning');
+                        return;
+                    }
                     if ((data.success || data.status === 'success') && data.html !== undefined) {
                         this.engine.setContent(data.html);
                         this.engine.handleInput();
@@ -150,8 +223,8 @@ export class WordToolsSuite {
                         modified_html: modifiedHtml,
                     });
                     if ((data.success || data.status === 'success') && diffBox) {
-                        diffBox.innerHTML = data.diff_html || '<p class="text-gray-400">Tidak ada perbedaan naskah.</p>';
-                        diffBox.dataset.diffHtml = data.diff_html;
+                        diffBox.innerHTML = data.diffHtml || data.diff_html || '<p class="text-gray-400">Tidak ada perbedaan naskah.</p>';
+                        diffBox.dataset.diffHtml = data.diffHtml || data.diff_html;
                         if (applyBtn) applyBtn.classList.remove('hidden');
                     }
                 } catch (e) {
@@ -233,7 +306,7 @@ export class WordToolsSuite {
                     } else {
                         issues.forEach(issue => {
                             const item = document.createElement('div');
-                            item.className = 'p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 text-xs space-y-1';
+                            item.className = 'version-row p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 text-xs space-y-1';
                             const title = document.createElement('div');
                             title.className = 'font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5';
                             title.innerHTML = `<span class="text-amber-500"><i class="fa-solid fa-triangle-exclamation"></i></span> <span>${this.escapeHtml(issue.type)}</span>`;
@@ -380,9 +453,6 @@ export class WordToolsSuite {
         const noteInput = document.getElementById('version-snapshot-note');
         if (createSnapshotBtn) {
             createSnapshotBtn.addEventListener('click', async () => {
-                await this.ensureServerDocument();
-                if (!this.serverDocUuid) return;
-
                 const note = noteInput ? noteInput.value.trim() : '';
                 createSnapshotBtn.disabled = true;
                 createSnapshotBtn.textContent = 'Menyimpan...';
@@ -406,66 +476,80 @@ export class WordToolsSuite {
         return window.currentDocUuid || null;
     }
 
-    async saveDocument(summary = 'Simpan naskah') {
-        if (this.saving || this.engine.isChunkLoading || this.isLocked) {
-            this.uiController.showToast('Dokumen sedang diproses atau terkunci.', 'warning');
+    async saveDocument(summary = 'Simpan naskah', automatic = false) {
+        clearTimeout(this.saveTimer);
+        while (this.pendingSave) await this.pendingSave;
+        if (automatic && (!this.engine.dirty || this.autoSaveEnabled === false)) return true;
+        if (this.engine.isChunkLoading || this.isLocked) {
+            if (automatic && !this.isLocked) {
+                this.saveTimer = setTimeout(() => this.saveDocument(summary, true), 1500);
+            } else this.uiController.showToast('Dokumen sedang diproses atau terkunci.', 'warning');
             return false;
         }
-        this.saving = true;
-        const uuid = this.serverDocUuid;
-        const content = this.engine.getContent() || '<p><br></p>';
-        const title = this.engine.getTitle().trim() || 'Dokumen Tanpa Judul';
-        this.engine.saveToLocalStorage();
+        this.pendingSave = this.persist(summary, automatic);
         try {
-            if (!uuid) {
-                await this.ensureServerDocument();
-                if (!this.serverDocUuid) throw new Error();
-            } else {
-                const data = await this.apiPost(`/api/documents/server/${uuid}/versions`, {
-                    title, content_html: content, summary, author: 'Penulis Naskah',
-                    expected_version: window.currentDocVersion
-                });
-                if (this.serverDocUuid !== uuid) return false;
-                if (!data.success) {
-                    this.uiController.showToast(data.message || 'Gagal menyimpan ke server.', 'warning');
-                    return false;
-                }
-                window.currentDocVersion = data.version.version_number;
+            return await this.pendingSave;
+        } finally {
+            this.pendingSave = null;
+        }
+    }
+
+    async persist(summary, automatic) {
+        const engine = this.engine;
+        const uuid = this.serverDocUuid;
+        const revision = this.revision;
+        const draftKey = engine.draftKey;
+        engine.dirty = true;
+        const local = engine.saveToLocalStorage();
+        engine.onSaveStateChange('Menyimpan...');
+        try {
+            const path = uuid ? uuid + '/versions' : 'create';
+            const data = await this.apiPost('/api/documents/server/' + path, {
+                title: engine.getTitle().trim() || 'Dokumen Tanpa Judul',
+                content_html: engine.getContent() || '<p><br></p>',
+                editor: { ...engine.editorSettings(), resume: engine.resumePoint() },
+                summary, author: 'Penulis Naskah',
+                expected_version: window.currentDocVersion,
+            });
+            if (uuid !== this.serverDocUuid) return false;
+            if (!data.success) {
+                this.uiController.showToast(data.message || 'Gagal menyimpan ke server.', 'warning');
+                return false;
             }
-            const label = 'Tersimpan di server · versi ' + window.currentDocVersion;
-            this.uiController.showToast(label);
-            if (this.engine.getContent() === content && this.engine.getTitle() === title) {
-                this.engine.onSaveStateChange(label);
+            if (!uuid) {
+                window.currentDocUuid = data.document.uuid;
+                window.currentDocVersion = data.document.current_version;
+                const url = new URL(window.location.href);
+                url.searchParams.set('doc', data.document.uuid);
+                window.history.replaceState({}, '', url);
+            } else window.currentDocVersion = data.version.version_number;
+
+            if (revision === this.revision) {
+                engine.dirty = false;
+                const time = new Date().toLocaleTimeString('id-ID');
+                const label = 'Tersimpan di server pukul ' + time + ' (v' + window.currentDocVersion + ')';
+                engine.onSaveStateChange(label);
+                if (!automatic) this.uiController.showToast(label);
+            } else engine.saveToLocalStorage();
+            if (!engine.dirty || draftKey !== engine.draftKey) {
+                try { localStorage.removeItem(draftKey); } catch {}
             }
             return true;
         } catch {
             this.uiController.showToast('Simpan ke server gagal. Periksa koneksi lalu coba lagi.', 'warning');
             return false;
         } finally {
-            this.saving = false;
+            if (engine.dirty && revision === this.revision) {
+                engine.onSaveStateChange(local ? 'Tersimpan lokal saja. Coba lagi' : 'Gagal menyimpan. Coba lagi');
+            }
         }
     }
 
     async ensureServerDocument() {
-        if (this.serverDocUuid) return;
-        if (this.creatingDocument) return this.creatingDocument;
-        this.creatingDocument = this.apiPost('/api/documents/server/create', {
-            title: this.engine.getTitle().trim() || 'Dokumen Tanpa Judul',
-            content_html: this.engine.getContent() || '<p><br></p>'
-        }).then(data => {
-            if (!data.success || this.serverDocUuid) return;
-            window.currentDocUuid = data.document.uuid;
-            window.currentDocVersion = data.document.current_version;
-            const url = new URL(window.location.href);
-            url.searchParams.set('doc', data.document.uuid);
-            window.history.replaceState({}, '', url);
-        }).catch(() => {
-            this.uiController.showToast('Gagal membuat dokumen di server.', 'warning');
-        }).finally(() => {
-            this.creatingDocument = null;
-        });
-        return this.creatingDocument;
+        if (!this.serverDocUuid || this.engine.dirty) return this.saveDocument();
+        return true;
     }
+
 
     async loadVersionList() {
         const list = document.getElementById('version-history-list');
@@ -480,6 +564,7 @@ export class WordToolsSuite {
                     list.innerHTML = '<div class="text-xs text-gray-400">Belum ada snapshot versi tersimpan.</div>';
                     return;
                 }
+                bindVersionComparison(data.versions);
                 data.versions.forEach(v => {
                     const item = document.createElement('div');
                     item.className = 'p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex items-center justify-between text-xs';
@@ -518,7 +603,8 @@ export class WordToolsSuite {
                 window.currentDocVersion = data.restored_version.version_number;
                 this.engine.setTitle(data.restored_version.title);
                 this.engine.setContent(data.restored_version.content_html);
-                this.engine.handleInput();
+                this.engine.restoreSettings(data.restored_version.model_json?.editor);
+                this.engine.onSaveStateChange('Versi dipulihkan di server');
                 this.uiController?.closeModal?.(document.getElementById('modal-version-history'));
                 this.uiController?.showToast?.(`Versi #${versionNum} dipulihkan (dibuat sebagai Versi #${window.currentDocVersion}).`);
             }

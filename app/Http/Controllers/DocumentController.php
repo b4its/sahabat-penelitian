@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AiUsageMode;
+
 use App\Models\AiProvider;
 use App\Models\AuditEvent;
 use App\Models\Document;
@@ -121,15 +123,18 @@ class DocumentController extends Controller
 <p>Sistem ini memberikan fleksibilitas penuh bagi pengguna untuk memuat dokumen lokal dalam format apa pun, memodifikasinya dengan presisi tinggi, dan mengekspornya kembali dalam bentuk Word (.docx), PDF cetak, Markdown, maupun berkas mandiri lainnya.</p>
 HTML;
 
+        if (! $request->boolean('demo')) {
+            $defaultTitle = 'Document1';
+            $defaultContent = '<p><br></p>';
+        }
+
         $activeDoc = null;
         if ($request->filled('doc')) {
             $doc = Document::where('uuid', $request->query('doc'))->first();
             if ($doc) {
                 $activeDoc = $doc;
                 $defaultTitle = $doc->title;
-                if (! empty($doc->content_html)) {
-                    $defaultContent = $doc->content_html;
-                }
+                $defaultContent = $doc->content_html ?: '<p><br></p>';
             }
         }
 
@@ -369,6 +374,7 @@ HTML;
             'format' => ['required', 'string', 'in:docx,doc,html,htm,markdown,md,txt,text,json'],
             'header_text' => ['nullable', 'string', 'max:500'],
             'footer_text' => ['nullable', 'string', 'max:500'],
+            'page_number_format' => ['nullable', 'string', 'max:24'],
         ]);
 
         $title = $request->input('title');
@@ -378,6 +384,7 @@ HTML;
         $footerText = $request->input('footer_text');
 
         $layoutOptions = [
+            'page_number_format' => $request->input('page_number_format'),
             'paper_size' => $request->input('paper_size'),
             'width_mm' => $request->input('width_mm'),
             'height_mm' => $request->input('height_mm'),
@@ -425,18 +432,55 @@ HTML;
         ]);
 
         $action = $request->input('action');
-        $selection = $request->input('selection', '');
-        $context = $request->input('context', '');
-        $prompt = $request->input('prompt', '');
-        $style = $request->input('style', 'formal');
+        $selection = (string) $request->input('selection');
+        $context = (string) $request->input('context');
+        $prompt = (string) $request->input('prompt');
+        $style = $request->input('style') ?? 'formal';
         $providerUuid = $request->input('provider', $request->input('provider_uuid'));
 
         $provider = null;
         if (! empty($providerUuid)) {
-            $provider = AiProvider::where('uuid', $providerUuid)->first();
+            $provider = AiProvider::active()->where('uuid', $providerUuid)->first();
+            if (! $provider) {
+                return response()->json(['success' => false, 'message' => 'Provider tidak ditemukan atau nonaktif.'], 422);
+            }
         }
 
-        $result = $this->aiService->process($action, $selection, $context, $prompt, $style, $provider);
+        AiUsageMode::check($provider);
+        if ($provider && ! $provider->isDemo()) {
+            $instruction = match ($action) {
+                'continue' => 'Lanjutkan naskah.',
+                'elaborate' => 'Kembangkan uraian.',
+                'rewrite' => 'Parafrase teks.',
+                'grammar' => 'Koreksi ejaan dan tata bahasa Indonesia. Kembalikan teks hasil koreksi saja.',
+                'summarize' => 'Ringkas isi teks.',
+                'brainstorm' => 'Usulkan ide penelitian.',
+                'chat' => 'Jawab pertanyaan pengguna.',
+            };
+            $frontier = in_array($action, ['continue', 'elaborate', 'brainstorm'], true);
+            $model = $frontier ? $provider->active_frontier_model : $provider->active_worker_model;
+            AiUsageMode::check($provider, $model);
+            $system = $frontier ? $provider->active_frontier_system_prompt : $provider->active_worker_system_prompt;
+            if (in_array($action, ['rewrite', 'grammar'], true)) {
+                $instruction .= ' Kembalikan hanya teks revisi. Pertahankan semua token [[SP1]], [[SP2]] dan seterusnya tepat satu kali dan berurutan. Jangan ubah angka, satuan, kutipan langsung, istilah teknis atau tingkat kepastian.';
+            }
+            $input = "{$instruction} Gaya bahasa {$style}. Utamakan seleksi bila ada.\nInstruksi: {$prompt}\nSeleksi: {$selection}\nKonteks naskah: {$context}";
+            $reply = $this->aiStudioService->chat($provider, (string) $model, [['role' => 'user', 'content' => $input]], $system);
+            if (! $reply['success']) {
+                return response()->json($reply, 502);
+            }
+            $result = [
+                'action' => $action,
+                'title' => 'Hasil AI',
+                'options' => [$reply['content']],
+                'model_used' => $reply['model'],
+                'explanation' => 'Model '.$reply['model'],
+            ];
+        } else {
+            $result = $this->aiService->process($action, $selection, $context, $prompt, $style, $provider);
+            $result['demo'] = true;
+            $result['explanation'] = 'Mode demo. Saran simulasi tanpa panggilan model.';
+        }
 
         return response()->json(array_merge([
             'success' => true,
@@ -451,7 +495,11 @@ HTML;
     public function getAiProviders(): JsonResponse
     {
         $this->aiStudioService->ensureDefaultProvidersExist();
-        $providers = AiProvider::active()->latest()->get()->map(function (AiProvider $provider) {
+        $providers = AiProvider::active()->latest()->get()
+            ->filter(fn (AiProvider $provider) => AiUsageMode::accepts($provider))
+            ->values();
+
+        $providers = $providers->map(function (AiProvider $provider) {
             return [
                 'uuid' => $provider->uuid,
                 'name' => $provider->name,
@@ -940,11 +988,14 @@ HTML;
     {
         $request->validate([
             'title' => ['required', 'string', 'max:255'],
+            'editor' => ['sometimes', 'array'],
+            'summary' => ['nullable', 'string', 'max:255'],
             'content_html' => ['nullable', 'string'],
         ]);
 
         $content = $this->documentService->sanitizeHtml($request->input('content_html') ?? '<p>Dokumen baru.</p>');
         $model = $this->documentModelService->htmlToModel($content, $request->input('title'));
+        $model['editor'] = $request->input('editor', []);
 
         $doc = DB::transaction(function () use ($request, $content, $model) {
             $doc = Document::create([
@@ -953,7 +1004,7 @@ HTML;
                 'model_json' => $model,
                 'current_version' => 1,
             ]);
-            $this->collaborationService->createVersionSnapshot($doc, 'System', 'Inisialisasi dokumen baru');
+            $this->collaborationService->createVersionSnapshot($doc, 'System', $request->input('summary') ?? 'Inisialisasi dokumen baru');
 
             return $doc;
         });
@@ -999,6 +1050,7 @@ HTML;
     {
         $request->validate([
             'author' => ['nullable', 'string', 'max:100'],
+            'editor' => ['sometimes', 'array'],
             'summary' => ['nullable', 'string', 'max:255'],
             'content_html' => ['nullable', 'string'],
             'title' => ['sometimes', 'required', 'string', 'max:255'],
@@ -1016,7 +1068,9 @@ HTML;
                 $doc->update([
                     'title' => $title,
                     'content_html' => $content,
-                    'model_json' => $this->documentModelService->htmlToModel($content, $title),
+                    'model_json' => array_merge($this->documentModelService->htmlToModel($content, $title), [
+                        'editor' => $request->input('editor', $doc->model_json['editor'] ?? []),
+                    ]),
                 ]);
             }
 
