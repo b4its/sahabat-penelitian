@@ -349,16 +349,21 @@ ifeq ($(IS_VPS),1)
 	@$(MAKE) vps-env
 	@echo -e "$(C_CYAN)🚀 Menyalakan & men-deploy stack VPS ($(VPS_DOMAIN))...$(C_RESET)"
 	@mkdir -p storage/framework/{sessions,views,cache} storage/logs bootstrap/cache vendor node_modules public/build
+	@rm -f public/hot bootstrap/cache/config.php bootstrap/cache/routes-*.php bootstrap/cache/events.php bootstrap/cache/packages.php bootstrap/cache/services.php
 	@chown -R 1000:1000 .env public storage bootstrap/cache vendor node_modules public/build
 	@chmod -R 775 storage bootstrap/cache
 	$(VPS_COMPOSE) up -d --build
+	@$(VPS_DOCKER_EXEC) nginx nginx -s reload 2>/dev/null || true
+	@$(VPS_DOCKER_EXEC) caddy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null || true
 	$(VPS_APP_EXEC) composer install --no-dev --optimize-autoloader --no-interaction
 	@if grep -q "^APP_KEY=$$" .env; then \
 		$(VPS_APP_EXEC) php artisan key:generate --force; \
 	fi
-	$(VPS_APP_EXEC) npm ci --no-audit --no-fund
+	$(VPS_APP_EXEC) npm ci --ignore-scripts --no-audit --no-fund
 	$(VPS_APP_EXEC) npm run build
-	@$(VPS_APP_EXEC) php artisan storage:link 2>/dev/null || true
+	@if [ ! -L public/storage ]; then \
+		$(VPS_APP_EXEC) php artisan storage:link; \
+	fi
 	$(VPS_APP_EXEC) php artisan migrate --force
 	$(VPS_APP_EXEC) php artisan optimize
 	@chown -R 1000:1000 storage bootstrap/cache public/build vendor node_modules 2>/dev/null || true
