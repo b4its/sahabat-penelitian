@@ -67,12 +67,14 @@ test('AI evidence from PDF survives saving, renaming and reopening the same manu
         const { provider: { uuid } } = await registered.json();
         await page.reload();
 
-        await page.locator('#document-title-input').fill('Naskah CI');
+        const initialTitle = 'Naskah CI ' + uuid;
+        const updatedTitle = 'Revisi CI ' + uuid;
+        await page.locator('#document-title-input').fill(initialTitle);
         await page.locator('#document-editor').fill(claim);
         await page.keyboard.press('Control+End');
         await page.keyboard.press('Shift+Home');
         await page.locator('[data-ribbon-tab="review"]').click();
-        await page.locator('[data-action="insert-citation-modal"]').click();
+        await page.locator('[data-ribbon-panel="review"] [data-action="insert-citation-modal"]').click();
         await expect(page.locator('#citation-selection')).toHaveText(claim);
         await page.locator('#citation-provider').selectOption(uuid);
         await page.locator('#citation-author').fill('Putri');
@@ -87,26 +89,29 @@ test('AI evidence from PDF survives saving, renaming and reopening the same manu
         await page.keyboard.press('Control+s');
         await expect(page).toHaveURL(/\/editor\?doc=/);
         const savedUrl = page.url();
-        await page.locator('#document-title-input').fill('Revisi CI');
+        await page.locator('#document-title-input').fill(updatedTitle);
         const version = page.waitForResponse(response => response.url().endsWith('/versions') && response.request().method() === 'POST');
         await page.keyboard.press('Control+s');
         expect((await version).status()).toBe(201);
         await page.reload();
         await expect(page).toHaveURL(savedUrl);
-        await expect(page.locator('#document-title-input')).toHaveValue('Revisi CI');
+        await expect(page.locator('#document-title-input')).toHaveValue(updatedTitle);
         await expect(page.locator('.citation-claim')).toHaveText(claim);
-        const opened = context.waitForEvent('page');
         await page.locator('.citation-mark').click({ modifiers: ['Control', 'Shift'] });
+        await expect(page.locator('#pdf-status')).toContainText('Kutipan ditemukan di halaman 2');
+        await expect(page.locator('.pdf-hit').first()).toBeVisible();
+        await expect(page.locator('#pdf-evidence blockquote')).toHaveText(quote);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#pdf-reader')).toBeHidden();
+        const opened = context.waitForEvent('page');
+        await page.locator('.citation-mark').click({ modifiers: ['Control'] });
         const source = await opened;
         await expect(source).toHaveURL(/#page=2&search=/);
         await source.close();
-        await expect(page.locator('#citation-preview mark')).toHaveText(quote);
-        await page.keyboard.press('Escape');
-        await expect(page.locator('#citation-preview')).toBeHidden();
 
         await page.goto('/panel/documents');
-        await expect(page.locator('tbody tr').filter({ hasText: 'Revisi CI' })).toHaveCount(1);
-        await expect(page.locator('tbody tr').filter({ hasText: 'Naskah CI' })).toHaveCount(0);
+        await expect(page.locator('tbody tr').filter({ hasText: updatedTitle })).toHaveCount(1);
+        await expect(page.locator('tbody tr').filter({ hasText: initialTitle })).toHaveCount(0);
     } finally {
         provider.close();
     }

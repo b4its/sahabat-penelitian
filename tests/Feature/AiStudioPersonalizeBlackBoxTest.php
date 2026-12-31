@@ -143,7 +143,7 @@ test('black-box: panel sidebar contains Personalisasi Model navigation link', fu
     $response->assertStatus(200);
     $response->assertSee(route('panel.ai-studio.personalize'), false);
     $response->assertSee('Personalisasi Model');
-    $response->assertSee('Roles');
+    $response->assertDontSee('Roles');
 });
 
 test('black-box: transparency matrix renders all five workflow rows with allocation characteristics and transparency reasons', function () {

@@ -28,8 +28,8 @@ class LandingPageTest extends TestCase
 
         $response->assertSee('Sahabat', false);
         $response->assertSee('Penelitian', false);
-        $response->assertSee('Platform Riset & Naskah Ilmiah', false);
-        $response->assertSee('Meneliti Lebih Dalam, Menulis Lebih Presisi', false);
+        $response->assertSee('<title>Penulisan Naskah Ilmiah | Sahabat Penelitian</title>', false);
+        $response->assertSee('Dari catatan pertama hingga', false);
     }
 
     /**
@@ -48,34 +48,21 @@ class LandingPageTest extends TestCase
         $response->assertSee('localStorage', false);
     }
 
-    /**
-     * Test landing page includes custom interactive animations.
-     */
-    public function test_landing_page_has_interactive_animations(): void
+    public function test_landing_page_has_no_decorative_motion(): void
     {
-        $response = $this->get('/');
-        $response->assertStatus(200);
-
-        // CSS Animation classes
-        $response->assertSee('animate-float-slow', false);
-        $response->assertSee('animate-pulse-glow', false);
-        $response->assertSee('animate-float-reverse', false);
-        $response->assertSee('@keyframes float-slow', false);
+        $this->get('/')->assertOk()
+            ->assertDontSee('animate-float')
+            ->assertDontSee('animate-pulse')
+            ->assertDontSee('text-gradient');
     }
 
-    /**
-     * Test landing page uses the primary blue color palette.
-     */
-    public function test_landing_page_uses_blue_base_color_palette(): void
+    public function test_demo_links_each_claim_to_an_external_source(): void
     {
-        $response = $this->get('/');
-        $response->assertStatus(200);
-
-        // Tailwind blue theme indicators
-        $response->assertSee('bg-blue-600', false);
-        $response->assertSee('text-blue-600', false);
-        $response->assertSee('text-gradient-blue', false);
-        $response->assertSee('border-blue-', false);
+        $this->get('/')->assertOk()
+            ->assertSee('id="evidence"', false)
+            ->assertSee('id="source-url"', false)
+            ->assertSee('https://www.gofair.foundation/fair-principles')
+            ->assertSee('https://journals.plos.org/plosone/s/data-availability');
     }
 
     /**
@@ -102,8 +89,8 @@ class LandingPageTest extends TestCase
         $response->assertSee('faq-toggle', false);
         $response->assertSee('faq-content', false);
 
-        $response->assertSee('href="' . route('editor.index') . '"', false);
-        $response->assertSee('href="' . route('panel.dashboard') . '"', false);
+        $response->assertSee('href="'.route('editor.index').'"', false);
+        $response->assertSee('href="'.route('panel.dashboard').'"', false);
         $response->assertDontSee('Coming Soon', false);
     }
 
@@ -115,12 +102,8 @@ class LandingPageTest extends TestCase
         $response = $this->get('/');
         $response->assertStatus(200);
 
-        // Responsive workflow grid adapts to 1, 2, and 5 columns depending on device width
-        $response->assertSee('grid-cols-1 sm:grid-cols-2 lg:grid-cols-5', false);
-
-        // Header has responsive label hiding to prevent collision on narrow mobile screens (320px-375px)
-        $response->assertSee('hidden sm:inline', false);
-        $response->assertSee('inline sm:hidden', false);
-        $response->assertSee('min-w-0', false);
+        $response->assertSee('class="opening"', false);
+        $response->assertSee('aria-controls="mobile-nav-menu"', false);
+        $response->assertSee('id="mobile-menu-toggle"', false);
     }
 }

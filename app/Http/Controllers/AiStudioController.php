@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AiUsageMode;
+
 use App\Models\AiChatMessage;
 use App\Models\AiChatSession;
 use App\Models\AiProvider;
@@ -42,11 +44,11 @@ class AiStudioController extends Controller
                 ->first();
         }
 
-        if (! $chatSession) {
-            $chatSession = AiChatSession::with('messages')->latest()->first();
+        if (! $chatSession && ! $request->boolean('new')) {
+            $chatSession = AiChatSession::with('messages')->latest('id')->first();
         }
 
-        if (! $chatSession && $activeProviders->isNotEmpty()) {
+        if (! $chatSession && ! $request->boolean('new') && $activeProviders->isNotEmpty()) {
             $defaultProvider = $activeProviders->first();
             $chatSession = AiChatSession::create([
                 'uuid' => (string) Str::uuid(),
@@ -62,6 +64,7 @@ class AiStudioController extends Controller
             'activeTab' => $activeTab,
             'providers' => $providers,
             'activeProviders' => $activeProviders,
+            'connectionCounts' => $activeProviders->countBy(fn (AiProvider $provider) => $provider->connectionState()),
             'presets' => $presets,
             'chatSession' => $chatSession,
         ]);
@@ -238,7 +241,12 @@ class AiStudioController extends Controller
             $updateData['api_key'] = trim($request->input('api_key'));
         }
 
-        $provider->update($updateData);
+        $provider->fill($updateData);
+        if ($provider->isDirty(['provider', 'base_url', 'api_key', 'default_model'])) {
+            $provider->last_tested_at = null;
+            $provider->status = 'ready';
+        }
+        $provider->save();
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -324,7 +332,10 @@ class AiStudioController extends Controller
         $provider = AiProvider::where('uuid', $uuid)->firstOrFail();
         $result = $this->aiStudioService->testConnection($provider);
 
-        return response()->json($result);
+        return response()->json($result + [
+            'tested_at' => $provider->last_tested_at?->toISOString(),
+            'connection_counts' => AiProvider::active()->get()->countBy(fn (AiProvider $active) => $active->connectionState()),
+        ]);
     }
 
     /**
@@ -377,6 +388,8 @@ class AiStudioController extends Controller
                 'message' => "Provider '{$provider->name}' saat ini non-aktif. Silakan aktifkan terlebih dahulu di tabel koneksi.",
             ], 422);
         }
+
+        AiUsageMode::check($provider, $validated['model']);
 
         // Validate model belongs to provider
         $allowedModels = $provider->models ?? [];
@@ -435,18 +448,26 @@ class AiStudioController extends Controller
             $validated['system_prompt'] ?? $session->system_prompt
         );
 
-        $replyContent = trim((string) ($response['content'] ?? ''));
-        if ($replyContent === '') {
-            $replyContent = "Mohon maaf, model {$validated['model']} tidak memberikan respon teks. Silakan coba kembali atau pilih model lain.";
+        if (! $response['success']) {
+            return response()->json($response, 502);
         }
+        $replyContent = $response['content'];
 
-        // Store assistant reply
+        // Record the allocation at reply time, even if the provider is reconfigured later.
+        $model = $response['model'] ?? $validated['model'];
+        $roles = array_keys(array_filter([
+            'Frontier' => $provider->active_frontier_model,
+            'Worker' => $provider->active_worker_model,
+        ], fn ($configured) => $configured === $model));
+
         $assistantMsg = AiChatMessage::create([
             'session_id' => $session->id,
             'role' => 'assistant',
             'content' => $replyContent,
             'provider_name' => $provider->name,
-            'model_used' => $validated['model'],
+            'model_used' => $model,
+            'generation_mode' => ! empty($response['demo']) ? 'Demo' : 'Live',
+            'model_role' => implode(' / ', $roles) ?: 'Manual',
             'tokens_used' => $response['tokens_used'] ?? null,
         ]);
 
@@ -457,17 +478,18 @@ class AiStudioController extends Controller
                 'id' => $userMsg->id,
                 'role' => $userMsg->role,
                 'content' => $userMsg->content,
-                'created_at' => $userMsg->created_at->format('H:i'),
+                'created_at' => $userMsg->created_at->toISOString(),
             ],
             'assistant_message' => [
                 'id' => $assistantMsg->id,
                 'role' => $assistantMsg->role,
                 'content' => $assistantMsg->content,
-                'formatted_content' => Str::markdown($assistantMsg->content),
+                'formatted_content' => Str::markdown($assistantMsg->content, ['html_input' => 'strip', 'allow_unsafe_links' => false]),
                 'provider_name' => $provider->name,
-                'model_used' => $validated['model'],
+                'model_used' => $model,
+                'reply_context' => $assistantMsg->reply_context,
                 'tokens_used' => $response['tokens_used'] ?? null,
-                'created_at' => $assistantMsg->created_at->format('H:i'),
+                'created_at' => $assistantMsg->created_at->toISOString(),
             ],
         ]);
     }
@@ -866,6 +888,7 @@ class AiStudioController extends Controller
         $compiledPrompt = $this->compileBlueprintPrompt($blueprintToUse, $inputPayload, $flowId);
 
         $startTime = microtime(true);
+        AiUsageMode::check($provider, $modelToUse);
         $response = $this->aiStudioService->chat(
             $provider,
             $modelToUse,
@@ -874,8 +897,11 @@ class AiStudioController extends Controller
         );
         $latencyMs = (int) round((microtime(true) - $startTime) * 1000);
 
-        $content = trim((string) ($response['content'] ?? ''));
-        $formattedContent = Str::markdown($content);
+        if (($response['success'] ?? true) === false) {
+            return response()->json($response, 502);
+        }
+        $content = $response['content'];
+        $formattedContent = Str::markdown($content, ['html_input' => 'strip', 'allow_unsafe_links' => false]);
 
         return response()->json([
             'success' => true,
@@ -1093,5 +1119,11 @@ class AiStudioController extends Controller
         }
 
         return [];
+    }
+    public function setUsageMode(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        $mode = $request->validate(['mode' => ['required', 'in:provider,local,off']])['mode'];
+
+        return back()->withCookie(cookie('ai_usage', $mode, 60 * 24 * 365));
     }
 }

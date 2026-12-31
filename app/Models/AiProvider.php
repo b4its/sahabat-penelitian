@@ -11,6 +11,28 @@ class AiProvider extends Model
 {
     use HasFactory;
 
+    public function isDemo(): bool
+    {
+        $key = (string) $this->api_key;
+
+        return str_contains($key, '-demo-') || (str_contains($key, '-test-') && ! str_starts_with($key, 'live-'));
+    }
+
+    public function connectionState(): string
+    {
+        return match (true) {
+            $this->isDemo() => 'demo',
+            ! $this->last_tested_at => 'untested',
+            $this->status === 'connected' => 'ready',
+            default => 'failed',
+        };
+    }
+
+    public function getDisplayNameAttribute(): string
+    {
+        return ($this->isDemo() ? '[Demo] ' : '').$this->name;
+    }
+
     public function canVerifyCitations(): bool
     {
         $key = (string) $this->api_key;

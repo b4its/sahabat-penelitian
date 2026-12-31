@@ -99,7 +99,15 @@ class DocumentService
             '<a><img><span><div><figure><figcaption><section><header><footer>'.
             '<math><semantics><mrow><mi><mn><mo><mtext><mspace><mfrac><msqrt><mroot><msub><msup><msubsup><munder><mover><munderover><mtable><mtr><mtd><annotation>';
 
-        $sanitized = strip_tags($html, $allowedTags);
+        // Preserve checklist state without allowing arbitrary form controls.
+        $sanitized = strip_tags($html, $allowedTags.'<input>');
+        $sanitized = preg_replace_callback('/<input\b[^>]*>/i', static function ($match) {
+            if (! preg_match('/\btype="checkbox"/i', $match[0])) {
+                return '';
+            }
+
+            return '<input type="checkbox" class="task-checkbox"'.(preg_match('/\schecked\b/i', $match[0]) ? ' checked' : '').'>';
+        }, $sanitized);
 
         return trim($sanitized);
     }

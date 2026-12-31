@@ -41,7 +41,7 @@ class DocxGenerator
         $this->relCounter = 10;
         $this->imageCounter = 1;
         $this->hasHeader = ! empty($headerText) && trim($headerText) !== '';
-        $this->hasFooter = ! empty($footerText) && trim($footerText) !== '';
+        $this->hasFooter = filled($footerText) || in_array($layoutOptions['page_number_format'] ?? '', ['academic', 'roman'], true);
 
         // Standard relationship IDs
         $this->relationships[] = [
@@ -102,7 +102,7 @@ class DocxGenerator
         }
 
         if ($this->hasFooter) {
-            $zip->addFromString('word/footer1.xml', $this->buildFooterXml($footerText));
+            $zip->addFromString('word/footer1.xml', $this->buildFooterXml($footerText ?? '', $layoutOptions['page_number_format'] ?? 'full'));
         }
 
         foreach ($this->mediaFiles as $mediaPath => $mediaBytes) {
@@ -127,9 +127,22 @@ class DocxGenerator
 
         $bodyNode = $dom->getElementsByTagName('body')->item(0);
         $bodyContentXml = '';
+        $numbering = $layoutOptions['page_number_format'] ?? 'full';
+        $main = false;
 
         if ($bodyNode) {
-            foreach ($bodyNode->childNodes as $child) {
+            foreach ($this->documentBlocks($bodyNode) as $child) {
+                if ($numbering === 'academic' && ! $main && $child instanceof DOMElement
+                    && in_array(strtolower($child->tagName), ['h1', 'h2', 'h3', 'p'], true)
+                    && preg_match('/^bab\s+(?:i|1)\b/iu', trim($child->textContent))) {
+                    $main = true;
+                    // Replace an existing page break at the boundary to avoid an empty page.
+                    $bodyContentXml = preg_replace('~<w:p><w:r><w:br w:type="page"/></w:r></w:p>$~', '', $bodyContentXml);
+                    if ($bodyContentXml !== '') {
+                        $front = $this->buildSectPrXml($layoutOptions, 'lowerRoman');
+                        $bodyContentXml .= '<w:p><w:pPr>'.$front.'</w:pPr></w:p>';
+                    }
+                }
                 $bodyContentXml .= $this->convertHtmlNodeToWordXml($child);
             }
         }
@@ -139,7 +152,12 @@ class DocxGenerator
         }
 
         // Section Properties (Margins, Paper Size, Orientation, Headers/Footers)
-        $sectPr = $this->buildSectPrXml($layoutOptions);
+        $format = match ($numbering) {
+            'academic' => $main ? 'decimal' : 'lowerRoman',
+            'roman' => 'lowerRoman',
+            default => null,
+        };
+        $sectPr = $this->buildSectPrXml($layoutOptions, $format);
 
         return <<<XML
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -155,6 +173,41 @@ class DocxGenerator
   </w:body>
 </w:document>
 XML;
+    }
+
+    // A contenteditable page can start with bare text and citation spans.
+    // Keep adjacent inline nodes together and expose headings inside page wrappers.
+    private function documentBlocks(DOMElement $parent): \Generator
+    {
+        $paragraph = null;
+        foreach ($parent->childNodes as $node) {
+            $tag = strtolower($node->nodeName);
+            if ($node->nodeType === XML_TEXT_NODE || in_array($tag, [
+                'span', 'a', 'b', 'strong', 'i', 'em', 'u', 'sup', 'sub', 'br',
+                'code', 'mark', 'q', 'del', 'ins', 's', 'strike', 'font',
+            ], true)) {
+                if (! $paragraph && $node->nodeType === XML_TEXT_NODE && trim($node->textContent) === '') {
+                    continue;
+                }
+                $paragraph ??= $parent->ownerDocument->createElement('p');
+                $paragraph->appendChild($node->cloneNode(true));
+
+                continue;
+            }
+            if ($paragraph) {
+                yield $paragraph;
+                $paragraph = null;
+            }
+            if (in_array($tag, ['div', 'section'], true)
+                && ! preg_match('/page-break|column-break|section-break|table-of-contents|toc-container/', $node->getAttribute('class'))) {
+                yield from $this->documentBlocks($node);
+            } else {
+                yield $node;
+            }
+        }
+        if ($paragraph) {
+            yield $paragraph;
+        }
     }
 
     protected function convertHtmlNodeToWordXml(DOMNode $node): string
@@ -583,7 +636,7 @@ XML;
         return '';
     }
 
-    protected function buildSectPrXml(array $layoutOptions): string
+    protected function buildSectPrXml(array $layoutOptions, ?string $numberFormat = null): string
     {
         $paperSize = strtolower($layoutOptions['paper_size'] ?? 'a4');
         $orientation = strtolower($layoutOptions['orientation'] ?? 'portrait');
@@ -629,11 +682,14 @@ XML;
             $headersXml .= '<w:footerReference w:type="default" r:id="rIdFooter1"/>';
         }
 
+        $pageNumber = $numberFormat ? '<w:pgNumType w:fmt="'.$numberFormat.'" w:start="1"/>' : '';
+
         return <<<XML
 <w:sectPr>
   {$headersXml}
   {$pgSz}
   {$pgMar}
+  {$pageNumber}
   <w:cols w:space="720"/>
   <w:docGrid w:linePitch="360"/>
 </w:sectPr>
@@ -845,9 +901,16 @@ XML;
 XML;
     }
 
-    protected function buildFooterXml(string $footerText): string
+    protected function buildFooterXml(string $footerText, string $format = 'full'): string
     {
         $escaped = htmlspecialchars($footerText, ENT_XML1, 'UTF-8');
+        if (in_array($format, ['academic', 'roman', 'off'], true)) {
+            $number = $format === 'off' ? '' : '<w:fldSimple w:instr="PAGE"/>';
+            $label = $escaped === '' ? '' : '<w:r><w:t xml:space="preserve">'.$escaped.' </w:t></w:r>';
+
+            return '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                .'<w:p><w:pPr><w:jc w:val="center"/></w:pPr>'.$label.$number.'</w:p></w:ftr>';
+        }
 
         return <<<XML
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>

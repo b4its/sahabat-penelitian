@@ -1,3 +1,6 @@
+import '../css/manuscript.css';
+import './panel-commands.js';
+import { bindWorkspace } from './editor/workspace.js';
 import mammoth from 'mammoth';
 import { marked } from 'marked';
 import katex from 'katex';
@@ -55,22 +58,19 @@ document.addEventListener('DOMContentLoaded', () => {
             outlineList.innerHTML = '';
 
             if (headings.length === 0) {
-                outlineList.innerHTML = '<li class="text-xs text-gray-400 italic py-2">Belum ada judul/heading. Gunakan H1, H2, atau H3.</li>';
+                outlineList.innerHTML = '<li class="text-xs text-gray-400 italic py-2">Gunakan Heading 1, 2, atau 3 agar judul muncul di sini.</li>';
                 return;
             }
 
             headings.forEach(h => {
                 const li = document.createElement('li');
-                const indentClass = h.level === 1 ? 'font-bold text-gray-900 dark:text-gray-100 text-xs mt-1.5' :
-                                    h.level === 2 ? 'pl-3 font-medium text-gray-700 dark:text-gray-300 text-[11px]' :
-                                    'pl-6 text-gray-500 dark:text-gray-400 text-[11px]';
-
-                li.className = `py-1 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center justify-between gap-1 transition ${indentClass}`;
+                li.dataset.level = Math.min(3, h.level);
+                li.className = 'justify-between cursor-pointer';
                 li.setAttribute('role', 'button');
                 li.setAttribute('tabindex', '0');
                 li.innerHTML = `
-                    <span class="truncate" title="${escapeHtml(h.text || 'Judul Kosong')}">${escapeHtml(h.text || 'Judul Kosong')}</span>
-                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 shrink-0 font-mono font-normal">Hal ${h.pageNumber || 1}</span>
+                    <span class="min-w-0 break-words" title="${escapeHtml(h.text || 'Judul Kosong')}">${escapeHtml(h.text || 'Judul Kosong')}</span>
+                    <span class="pane-meta shrink-0 tabular-nums">Hal ${h.pageNumber || 1}</span>
                 `;
                 const query = document.getElementById('outline-search-input')?.value.toLowerCase().trim();
                 li.classList.toggle('hidden', Boolean(query && !h.text.toLowerCase().includes(query)));
@@ -103,10 +103,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 outlineList.appendChild(li);
             });
+            if (!outlineList.querySelector('li:not(.hidden)')) {
+                const empty = document.createElement('li');
+                empty.textContent = 'Judul tidak ditemukan.';
+                outlineList.append(empty);
+            }
         },
         onSaveStateChange: (msg) => {
             if (saveStatusEl) {
                 saveStatusEl.textContent = msg;
+                const menuStatus = document.getElementById('dropdown-doc-status');
+                if (menuStatus) menuStatus.textContent = msg;
             }
         },
         onAdaptationNotice: (notice) => {
@@ -156,40 +163,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.documentEngine = engine;
 
-    // Optional: Check if local storage draft exists
-    try {
-        const raw = localStorage.getItem('velscribe_document_state');
-        if (raw) {
-            const data = JSON.parse(raw);
-            if (data && data.content && data.content.length > 50) {
-                const restoreBtn = document.getElementById('btn-restore-draft');
-                const dropdownRestoreBtn = document.getElementById('dropdown-btn-restore-draft');
-                const draftDot = document.getElementById('top-hamburger-draft-dot');
-
-                const handleRestoreDraft = () => {
-                    engine.loadFromLocalStorage();
-                    if (restoreBtn) restoreBtn.classList.add('hidden');
-                    if (dropdownRestoreBtn) dropdownRestoreBtn.classList.add('hidden');
-                    if (draftDot) draftDot.classList.add('hidden');
-                    uiController.showToast('Draf terakhir dari penyimpanan lokal dipulihkan!');
-                };
-
-                if (restoreBtn) {
-                    restoreBtn.classList.remove('hidden');
-                    restoreBtn.addEventListener('click', handleRestoreDraft);
-                }
-                if (dropdownRestoreBtn) {
-                    dropdownRestoreBtn.classList.remove('hidden');
-                    dropdownRestoreBtn.addEventListener('click', handleRestoreDraft);
-                }
-                if (draftDot) {
-                    draftDot.classList.remove('hidden');
-                }
-            }
-        }
-    } catch (e) {
-        // silent
+    if (window.editorSettings && Object.keys(window.editorSettings).length) {
+        engine.restoreSettings(window.editorSettings);
     }
-
-    console.log('VelScribe Wordcraft Studio core initialized.');
+    if (!window.hasProtection) engine.offerDraft(window.serverUpdatedAt);
+    bindWorkspace(engine, uiController);
 });

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AiStudioController;
 use App\Http\Controllers\CitationEvidenceController;
+use App\Http\Controllers\CitationPdfController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\PanelController;
 use Illuminate\Support\Facades\Route;
@@ -35,6 +36,7 @@ Route::prefix('panel')->name('panel.')->group(function () {
     Route::post('/logout', [PanelController::class, 'logout'])->name('logout');
 
     // AI Studio Routes
+    Route::post('/ai-studio/mode', [AiStudioController::class, 'setUsageMode'])->name('ai-studio.mode');
     Route::get('/ai-studio', [AiStudioController::class, 'index'])->name('ai-studio.index');
     Route::get('/ai-studio/connections', [AiStudioController::class, 'connections'])->name('ai-studio.connections');
     Route::get('/ai-studio/chat', [AiStudioController::class, 'chatView'])->name('ai-studio.chat');
@@ -63,6 +65,8 @@ Route::prefix('panel')->name('panel.')->group(function () {
 |--------------------------------------------------------------------------
 */
 Route::prefix('api/documents')->name('documents.')->group(function () {
+    Route::put('/citation-pdfs', [CitationPdfController::class, 'store'])->middleware('throttle:20,1')->name('citation-pdfs.store');
+    Route::get('/citation-pdfs/{id}', [CitationPdfController::class, 'show'])->whereUuid('id')->name('citation-pdfs.show');
     Route::get('/ai-providers', [DocumentController::class, 'getAiProviders'])->name('ai-providers');
     Route::get('/program-documents', [DocumentController::class, 'getProgramDocuments'])->name('program-documents');
     Route::post('/import', [DocumentController::class, 'import'])->name('import');

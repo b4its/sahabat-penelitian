@@ -5,27 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>Sahabat Penelitian — Xishie Studio — Word & Document Editor Cerdas</title>
+    <x-browser-tab>{{ trim($initialTitle) === '' || $initialTitle === 'Document1' ? 'Editor Naskah' : $initialTitle }}</x-browser-tab>
 
     <script>
         (function() {
             try {
                 var stored = localStorage.getItem('velscribe_theme');
                 var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-                if (stored === 'dark' || (!stored && systemDark)) {
+                if (stored === 'dark' || (stored === 'system' && systemDark)) {
                     document.documentElement.classList.add('dark');
                 } else {
                     document.documentElement.classList.remove('dark');
                 }
             } catch (e) {}
         })();
-        window.currentDocUuid = @json($activeDoc?->uuid ?? request('doc') ?? null);
-    window.currentDocVersion = @json($activeDoc?->current_version);
+        window.currentDocUuid = @json($activeDoc?->uuid);
+        window.currentDocVersion = @json($activeDoc?->current_version);
+        window.editorSettings = {{ Js::from($activeDoc?->model_json['editor'] ?? []) }};
+        window.serverUpdatedAt = @json($activeDoc?->updated_at?->toISOString());
+        window.protectionMode = @json($activeDoc?->restricted_mode ?? 'none');
+        window.hasProtection = @json($activeDoc && ($activeDoc->restricted_mode !== 'none' || $activeDoc->password_hash));
     </script>
 
     @fonts
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
     <!-- Vite Assets -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -75,7 +77,7 @@
             margin: 18px auto;
             background: #ffffff;
             box-shadow: 0 4px 25px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.06);
-            transition: transform 0.15s ease-out, padding 0.2s ease, width 0.2s ease, min-height 0.2s ease;
+            transition: transform 0.15s ease-out;
             box-sizing: border-box;
             border-radius: 2px;
             position: relative;
@@ -635,6 +637,12 @@
         }
 
         /* Ribbon Tab States */
+        #ribbon-bar { min-width: 0; max-width: 100%; }
+        .dark .ribbon-tab-btn.active { color: #a5b4fc; }
+        #ribbon-bar button.text-white:not([class*="bg-"][class*="-600"]) { color: #3730a3; }
+        .dark #ribbon-bar button.text-white:not([class*="bg-"][class*="-600"]) { color: #e0e7ff; }
+        .page-sheet-body :is(h1,h2,h3,h4,h5,h6) { line-height: 1.35 !important; height: auto; margin-bottom: .55em; }
+
         .ribbon-tab-btn.active {
             border-bottom: 2px solid #4f46e5;
             color: #4f46e5;
@@ -779,10 +787,13 @@
         ::highlight(citation-claim) {
             background-color: #fde68a;
             color: #422006;
+
         }
+
     </style>
 </head>
-<body class="bg-gray-100 text-gray-800 dark:bg-gray-950 dark:text-gray-100 h-full flex flex-col overflow-hidden select-none">
+<body class="manuscript bg-gray-100 text-gray-800 dark:bg-gray-950 dark:text-gray-100 h-full flex flex-col overflow-hidden select-none">
+    <h1 class="sr-only">Editor Naskah</h1>
 
     <!-- ========================================================================= -->
     <!-- 1. TOP APPLICATION BAR (Google Docs & Microsoft Word inspired)            -->
@@ -804,40 +815,47 @@
                 </div>
             </a>
 
+            <div class="quick-access">
+                <label>AutoSave <input type="checkbox" id="office-autosave" role="switch" aria-label="AutoSave" checked><span></span></label>
+                <button id="office-save" title="Simpan ke server (Ctrl+S)" aria-label="Simpan"><i class="fa-regular fa-floppy-disk"></i></button>
+                <button data-action="undo" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Urungkan (Undo Ctrl+Z)">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a5 5 0 015 5v2m-15-7l4-4m-4 4l4 4"></path></svg>
+                </button>
+                <button data-action="redo" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Ulangi (Redo Ctrl+Y)">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10H11a5 5 0 00-5 5v2m15-7l-4-4m4 4l-4 4"></path></svg>
+                </button>
+                <button data-action="open-theme-modal" title="Palet tema"><i class="fa-solid fa-pen-nib"></i><span class="caret"></span></button>
+                <button id="office-menu" title="Menu dokumen" aria-label="Menu dokumen"><span class="caret"></span></button>
+            </div>
             <!-- Inline Editable Document Title -->
             <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 max-w-full">
                 <div class="relative flex items-center flex-1 min-w-[90px] max-w-[200px] sm:max-w-[280px] md:max-w-[340px] xl:max-w-[420px]">
                     <input
                         type="text"
-                        id="document-title-input"
+                        id="document-title-input" aria-label="Judul naskah"
                         value="{{ $initialTitle }}"
                         class="w-full text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-100 pl-2 pr-6 py-1 rounded-md bg-gray-50/70 hover:bg-gray-100/90 dark:bg-gray-800/40 dark:hover:bg-gray-800 focus:bg-white dark:focus:bg-gray-900 border border-transparent focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400 outline-none transition truncate"
                         title="Klik untuk mengubah nama naskah/dokumen"
                     />
-                    <svg class="w-3.5 h-3.5 text-gray-400 pointer-events-none absolute right-1.5 hidden sm:block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
-                    </svg>
+                    <span class="office-app-name">- &nbsp;Sahabat Penelitian</span>
                 </div>
 
                 <!-- Format & Auto-Save Badges (desktop >= xl to prevent any collision) -->
                 <span id="document-format-badge" class="hidden xl:inline-flex text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shrink-0">
                     DOCX
                 </span>
-                <span id="document-protection-badge" class="hidden 2xl:inline-flex text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800 shrink-0">
+                <span id="document-protection-badge" class="hidden text-xs text-amber-800 dark:text-amber-300">
                     <i class="fa-solid fa-lock mr-1"></i> Terproteksi
                 </span>
-                <span id="document-save-status" class="hidden 2xl:inline-flex text-xs text-gray-500 dark:text-gray-400 items-center gap-1 shrink-0">
-                    <svg class="w-3 h-3 text-emerald-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>
-                    Tersimpan di lokal
-                </span>
 
-                <button id="btn-restore-draft" class="hidden 2xl:inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-950/80 dark:text-amber-300 transition font-medium shrink-0 shadow-xs" title="Pulihkan Draf Tersimpan di Browser">
+                <button id="btn-restore-draft" class="hidden items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-950/80 dark:text-amber-300 transition font-medium shrink-0 shadow-xs" title="Pulihkan Draf Tersimpan di Browser">
                     <i class="fa-solid fa-clock-rotate-left text-xs"></i>
                     <span>Pulihkan Draf</span>
                 </button>
             </div>
         </div>
 
+        <button class="office-search" data-action="find-replace" title="Cari di naskah (Ctrl+F)"><i class="fa-solid fa-magnifying-glass"></i> Cari</button>
         <!-- Right Side Header Navigation Group (Clean, uncolliding, with universal Hamburger Menu) -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <!-- Extra Large Desktop Quick Actions (2xl: >= 1536px only) -->
@@ -946,6 +964,10 @@
                 <i id="top-hamburger-icon" class="fa-solid fa-bars text-sm"></i>
                 <span id="top-hamburger-draft-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-500 border-2 border-white dark:border-gray-900 animate-pulse"></span>
             </button>
+            <a class="office-account" href="{{ url('/panel/dashboard') }}">Panel</a>
+            <button class="office-collapse" aria-label="Ciutkan pita" title="Ciutkan pita">&#8722;</button>
+            <button id="office-fullscreen" aria-label="Layar penuh" title="Layar penuh">&#9633;</button>
+            <a class="office-close" href="{{ url('/panel/documents') }}" title="Tutup naskah" aria-label="Tutup naskah">&#215;</a>
         </div>
 
         <!-- Downward Dropdown Menu for Top Navigation (Responsive) -->
@@ -1130,146 +1152,119 @@
     <!-- ========================================================================= -->
     <div id="ribbon-bar" class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shrink-0 no-print z-20 shadow-xs">
         <!-- Ribbon Tab Bar -->
-        <div class="flex items-center px-2 sm:px-4 border-b border-gray-100 dark:border-gray-800/80 gap-0.5 sm:gap-1 text-xs overflow-x-auto whitespace-nowrap no-scrollbar scroll-smooth">
-            <button data-ribbon-tab="file" class="ribbon-tab-btn px-2.5 sm:px-3 py-1.5 font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 rounded-t transition cursor-pointer flex items-center gap-1.5 shrink-0">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
-                <span>Berkas (File)</span>
-            </button>
-            <button data-ribbon-tab="home" class="ribbon-tab-btn active px-3 sm:px-3.5 py-1.5 font-medium transition cursor-pointer shrink-0">
-                Beranda (Home)
-            </button>
-            <button data-ribbon-tab="insert" class="ribbon-tab-btn px-3 sm:px-3.5 py-1.5 font-medium text-gray-600 dark:text-gray-400 transition cursor-pointer shrink-0">
-                Sisipkan (Insert)
-            </button>
-            <button data-ribbon-tab="layout" class="ribbon-tab-btn px-3 sm:px-3.5 py-1.5 font-medium text-gray-600 dark:text-gray-400 transition cursor-pointer shrink-0">
-                Tata Letak (Layout)
-            </button>
-            <button data-ribbon-tab="review" class="ribbon-tab-btn px-3 sm:px-3.5 py-1.5 font-medium text-gray-600 dark:text-gray-400 transition cursor-pointer shrink-0">
-                Tinjau & Referensi (Review)
-            </button>
-            <button data-ribbon-tab="view" class="ribbon-tab-btn px-3 sm:px-3.5 py-1.5 font-medium text-gray-600 dark:text-gray-400 transition cursor-pointer shrink-0">
-                Tampilan (View)
-            </button>
-            <button data-ribbon-tab="ai" class="ribbon-tab-btn px-3 sm:px-3.5 py-1.5 font-medium text-purple-600 dark:text-purple-400 flex items-center gap-1 transition cursor-pointer shrink-0">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z"></path></svg>
-                Asisten AI Xishie Studio
-            </button>
+        <nav class="office-tabs" aria-label="Ribbon">
+            @php
+                $tabs = [
+                    'file' => 'Berkas', 'home' => 'Beranda', 'insert' => 'Sisipkan',
+                    'design' => 'Desain', 'layout' => 'Tata Letak', 'references' => 'Referensi',
+                    'mailings' => 'Surat', 'review' => 'Tinjau', 'view' => 'Tampilan',
+                    'help' => 'Bantuan', 'ai' => 'AI Studio',
+                ];
+            @endphp
+            @foreach ($tabs as $key => $label)
+                <button data-ribbon-tab="{{ $key }}" class="{{ $key === 'home' ? 'active' : '' }}" aria-pressed="{{ $key === 'home' ? 'true' : 'false' }}">{{ $label }}</button>
+            @endforeach
+            <div class="ribbon-picker">
+                <select id="ribbon-section" aria-label="Tab pita alat">
+                    @foreach ($tabs as $key => $label)
+                        <option value="{{ $key }}" @selected($key === 'home')>{{ $label }}</option>
+                    @endforeach
+                </select>
+                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+            </div>
+            <button class="ribbon-scroll" data-step="-1" aria-label="Alat sebelumnya"><i class="fa-solid fa-chevron-left"></i></button>
+            <button class="ribbon-scroll" data-step="1" aria-label="Alat berikutnya"><i class="fa-solid fa-chevron-right"></i></button>
+            <button id="office-share" title="Salin tautan naskah"><i class="fa-solid fa-share-from-square"></i> Bagikan</button>
+        </nav>
+
+        <div data-ribbon-panel="design" class="hidden ribbon-commands-panel">
+            <div class="ribbon-commands" role="group" aria-label="Desain">
+                <button data-action="open-theme-modal"><i class="fa-solid fa-palette"></i>Tema editor</button>
+                <button data-action="insert-cover-modal"><i class="fa-solid fa-book"></i>Halaman sampul</button>
+                <button data-action="header-footer-modal"><i class="fa-regular fa-file"></i>Header dan footer</button>
+            </div>
+        </div>
+        <div data-ribbon-panel="references" class="hidden ribbon-commands-panel">
+            <div class="ribbon-commands" role="group" aria-label="Referensi">
+                <button type="button" id="open-citation-audit"><i class="fa-solid fa-list-check"></i>Audit sitasi</button>
+                <button data-action="open-source-manager"><i class="fa-solid fa-book-bookmark"></i>Kelola sumber</button>
+                <button data-action="open-academic-search"><i class="fa-solid fa-magnifying-glass"></i>Cari literatur</button>
+                <button data-action="insert-citation-modal"><i class="fa-solid fa-quote-left"></i>Sisipkan sitasi</button>
+                <button data-action="insert-bibliography-quick"><i class="fa-solid fa-list"></i>Daftar pustaka</button>
+            </div>
+        </div>
+        <div data-ribbon-panel="mailings" class="hidden ribbon-commands-panel">
+            <div class="ribbon-commands" role="group" aria-label="Surat">
+                <button data-action="open-mail-merge-modal"><i class="fa-solid fa-envelope"></i>Surat Massal</button>
+            </div>
+        </div>
+        <div data-ribbon-panel="help" class="hidden ribbon-commands-panel">
+            <div class="ribbon-commands" role="group" aria-label="Bantuan">
+                <button data-action="open-shortcuts-modal"><i class="fa-regular fa-keyboard"></i>Pintasan papan ketik</button>
+                <button data-action="open-accessibility-modal"><i class="fa-solid fa-universal-access"></i>Aksesibilitas</button>
+            </div>
         </div>
 
         <!-- Ribbon Panel 0: BERKAS (FILE) -->
-        <div data-ribbon-panel="file" class="hidden items-center px-3 sm:px-4 py-2 gap-2 sm:gap-3 overflow-x-auto no-scrollbar text-xs flex-nowrap 2xl:flex-wrap bg-indigo-50/40 dark:bg-indigo-950/20">
-            <!-- Dokumen Lokal CTA -->
-            <div class="flex items-center gap-1.5 pr-3 border-r border-indigo-200 dark:border-indigo-900">
-                <button data-action="open-file-modal" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded font-bold shadow-xs flex items-center gap-1.5 transition cursor-pointer">
+        <div data-ribbon-panel="file" class="hidden ribbon-commands-panel">
+            <div class="ribbon-commands" role="group" aria-label="Dokumen">
+                <button data-action="open-file-modal">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
                     <span>Buka Dokumen Lokal</span>
                 </button>
-                <button data-action="new-document" class="px-2.5 py-1.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 rounded font-medium flex items-center gap-1 transition cursor-pointer" title="Buat Lembar Dokumen Kosong Baru">
+                <button data-action="new-document" title="Buat Lembar Dokumen Kosong Baru">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                     <span>Dokumen Baru</span>
                 </button>
-                <button data-action="open-import-modal" class="px-2.5 py-1.5 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 rounded font-bold flex items-center gap-1 transition cursor-pointer" title="Impor Dokumen / Naskah dari Komputer Lokal ke Sistem Program">
+                <button data-action="open-import-modal" title="Impor Dokumen / Naskah dari Komputer Lokal ke Sistem Program">
                     <i class="fa-solid fa-file-arrow-up text-blue-600 dark:text-blue-400"></i>
                     <span>Impor Naskah Lokal</span>
                 </button>
+                <span class="group-name">Dokumen</span>
             </div>
-
-            <!-- Template Cepat -->
-            <div class="flex items-center gap-1.5 pr-3 border-r border-indigo-200 dark:border-indigo-900">
-                <span class="text-gray-500 font-semibold">Pilih Template:</span>
-                <button data-load-sample="skripsi" class="px-2.5 py-1 rounded bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 font-medium transition">
+            <div class="ribbon-commands" role="group" aria-label="Template">
+                <button data-load-sample="skripsi" class="template-thesis">
                     <i class="fa-solid fa-graduation-cap mr-1 text-indigo-500"></i> Skripsi (4-4-3-3 cm)
                 </button>
-                <button data-load-sample="report" class="px-2.5 py-1 rounded bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 font-medium transition">
+                <button data-load-sample="report">
                     <i class="fa-solid fa-file-lines mr-1 text-blue-500"></i> Laporan Riset
                 </button>
-                <button data-load-sample="wordcraft" class="px-2.5 py-1 rounded bg-white dark:bg-gray-800 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 hover:bg-purple-50 font-medium transition">
+                <button data-load-sample="wordcraft">
                     <i class="fa-solid fa-pen-nib mr-1 text-purple-500"></i> Naskah Kreatif
                 </button>
+                <span class="group-name">Template</span>
             </div>
-
-            <!-- Simpan & Ekspor -->
-            <div class="flex items-center gap-1.5">
-                <button data-action="save-document" class="px-2.5 py-1 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-800 rounded flex items-center gap-1 transition">
+            <div class="ribbon-commands" role="group" aria-label="Simpan dan ekspor">
+                <button data-action="save-document">
                     <svg class="w-4 h-4 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l6-6a1 1 0 00-1.414-1.414l-5.293 5.293-2.293-2.293z"></path></svg>
                     <span>Simpan (Ctrl+S)</span>
                 </button>
-                <button data-action="export-modal" class="px-2.5 py-1 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-800 rounded flex items-center gap-1 transition">
+                <button data-action="export-modal">
                     <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                     <span>Unduh / Ekspor</span>
                 </button>
-                <button onclick="window.print()" class="px-2.5 py-1 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-800 rounded flex items-center gap-1 transition">
+                <button onclick="window.print()">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
                     <span>Cetak PDF</span>
                 </button>
+                <span class="group-name">Simpan dan ekspor</span>
             </div>
-
-            <!-- Alat Dokumen Server & Bisnis -->
-            <div class="flex items-center gap-1.5 pl-3 border-l border-indigo-200 dark:border-indigo-900">
-                <button type="button" data-action="open-version-history-modal" class="px-2.5 py-1 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-800 rounded flex items-center gap-1 transition cursor-pointer" title="Riwayat Versi Server & Snapshot">
-                    <span><i class="fa-solid fa-clock-rotate-left mr-1"></i> Riwayat Versi</span>
+            <div class="ribbon-commands" role="group" aria-label="Pengelolaan">
+                <button type="button" data-action="open-version-history-modal" title="Riwayat Versi Server & Snapshot">
+                    <i class="fa-solid fa-clock-rotate-left mr-1"></i> <span>Riwayat Versi</span>
                 </button>
-                <button type="button" data-action="open-protection-modal" class="px-2.5 py-1 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-800 rounded flex items-center gap-1 transition cursor-pointer" title="Proteksi Sandi Dokumen & Batasi Suntingan">
-                    <span><i class="fa-solid fa-lock mr-1"></i> Proteksi Sandi</span>
+                <button type="button" data-action="open-protection-modal" title="Proteksi Sandi Dokumen & Batasi Suntingan">
+                    <i class="fa-solid fa-lock mr-1"></i> <span>Proteksi Sandi</span>
                 </button>
-                <button type="button" data-action="open-mail-merge-modal" class="px-2.5 py-1 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-800 rounded flex items-center gap-1 transition cursor-pointer" title="Surat Masal & Cetak Amplop/Label CSV">
-                    <span><i class="fa-solid fa-envelope mr-1"></i> Surat Masal</span>
+                <button type="button" data-action="open-mail-merge-modal" title="Surat Massal & Cetak Amplop/Label CSV">
+                    <i class="fa-solid fa-envelope mr-1"></i> <span>Surat Massal</span>
                 </button>
+                <span class="group-name">Pengelolaan</span>
             </div>
         </div>
 
-        <!-- Ribbon Panel 1: BERANDA (HOME) -->
-        <div data-ribbon-panel="home" class="flex items-center px-3 sm:px-4 py-2 gap-2 sm:gap-3 overflow-x-auto no-scrollbar text-xs flex-nowrap 2xl:flex-wrap">
-            <!-- Riwayat (History) & Format Painter -->
-            <div class="flex items-center gap-1 pr-3 border-r border-gray-200 dark:border-gray-800">
-                <button data-action="undo" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Urungkan (Undo Ctrl+Z)">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a5 5 0 015 5v2m-15-7l4-4m-4 4l4 4"></path></svg>
-                </button>
-                <button data-action="redo" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Ulangi (Redo Ctrl+Y)">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10H11a5 5 0 00-5 5v2m15-7l-4-4m4 4l-4 4"></path></svg>
-                </button>
-                <button id="btn-format-painter" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Salin Format (Format Painter)">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path></svg>
-                </button>
-            </div>
-
-            <!-- Font Family, Size, Stepper & Spacing -->
-            <div class="flex items-center gap-1 pr-3 border-r border-gray-200 dark:border-gray-800">
-                <select id="font-family-select" class="px-2 py-1 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded text-xs outline-none focus:border-indigo-500 w-36">
-                    <option value="'Times New Roman', serif" selected>Times New Roman</option>
-                    <option value="Arial, sans-serif">Arial</option>
-                    <option value="Calibri, sans-serif">Calibri</option>
-                    <option value="Aptos, 'Segoe UI', sans-serif">Aptos</option>
-                    <option value="'Segoe UI', sans-serif">Segoe UI</option>
-                    <option value="Georgia, serif">Georgia</option>
-                    <option value="Garamond, serif">Garamond</option>
-                    <option value="Cambria, Georgia, serif">Cambria</option>
-                    <option value="Verdana, sans-serif">Verdana</option>
-                    <option value="Tahoma, sans-serif">Tahoma</option>
-                    <option value="'Instrument Sans', sans-serif">Instrument Sans</option>
-                    <option value="'Courier New', monospace">Courier New</option>
-                    <option value="Consolas, 'Courier New', monospace">Consolas</option>
-                </select>
-
-                <select id="font-size-select" class="px-2 py-1 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded text-xs outline-none focus:border-indigo-500 w-16">
-                    <option value="8pt">8 pt</option>
-                    <option value="9pt">9 pt</option>
-                    <option value="10pt">10 pt</option>
-                    <option value="11pt">11 pt</option>
-                    <option value="12pt" selected>12 pt</option>
-                    <option value="14pt">14 pt</option>
-                    <option value="16pt">16 pt</option>
-                    <option value="18pt">18 pt</option>
-                    <option value="20pt">20 pt</option>
-                    <option value="24pt">24 pt</option>
-                    <option value="28pt">28 pt</option>
-                    <option value="36pt">36 pt</option>
-                </select>
-
-                <button id="btn-font-grow" class="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded font-bold text-gray-700 dark:text-gray-300 text-xs" title="Perbesar Huruf (A+)">A⁺</button>
-                <button id="btn-font-shrink" class="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded font-bold text-gray-700 dark:text-gray-300 text-xs" title="Perkecil Huruf (A-)">A⁻</button>
-
-                <select id="line-spacing-select" class="px-2 py-1 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded text-xs outline-none focus:border-indigo-500 w-22" title="Spasi Baris Paragraf">
+        <div class="office-more-panel hidden" id="office-extra">
+            <select id="line-spacing-select" class="px-2 py-1 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded text-xs outline-none focus:border-indigo-500 w-22" title="Spasi Baris Paragraf">
                     <option value="1.0">Spasi 1.0</option>
                     <option value="1.15">Spasi 1.15</option>
                     <option value="1.5" selected>Spasi 1.5</option>
@@ -1277,197 +1272,7 @@
                     <option value="2.5">Spasi 2.5</option>
                     <option value="3.0">Spasi 3.0</option>
                 </select>
-
-                <!-- Microsoft Word Style Line & Paragraph Spacing Dropdown -->
-                <div class="relative inline-block" id="line-spacing-dropdown-wrapper">
-                    <button id="btn-line-spacing-dropdown" type="button" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded flex items-center gap-0.5 transition cursor-pointer" title="Spasi Baris dan Paragraf (Microsoft Word)">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16M7 4v16m0-16l-2 2m2-2l2 2m-2 16l-2-2m2 2l2-2" />
-                        </svg>
-                        <svg class="w-2.5 h-2.5 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                    </button>
-                    <div id="line-spacing-dropdown-menu" class="hidden absolute left-0 mt-1 w-56 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-50 py-1 text-xs text-gray-800 dark:text-gray-200">
-                        <button type="button" data-spacing-val="1.0" class="spacing-option-item w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center justify-between">
-                            <span>1.0 (Tunggal)</span>
-                            <span class="text-[10px] text-gray-400">Single</span>
-                        </button>
-                        <button type="button" data-spacing-val="1.15" class="spacing-option-item w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center justify-between">
-                            <span>1.15</span>
-                        </button>
-                        <button type="button" data-spacing-val="1.5" class="spacing-option-item w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center justify-between font-semibold text-indigo-600 dark:text-indigo-400">
-                            <span>1.5 (Standar Skripsi)</span>
-                            <span class="text-[10px]">1.5 Lines</span>
-                        </button>
-                        <button type="button" data-spacing-val="2.0" class="spacing-option-item w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center justify-between">
-                            <span>2.0 (Ganda)</span>
-                            <span class="text-[10px] text-gray-400">Double</span>
-                        </button>
-                        <button type="button" data-spacing-val="2.5" class="spacing-option-item w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center justify-between">
-                            <span>2.5</span>
-                        </button>
-                        <button type="button" data-spacing-val="3.0" class="spacing-option-item w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center justify-between">
-                            <span>3.0</span>
-                        </button>
-                        <div class="border-t border-gray-100 dark:border-gray-800 my-1"></div>
-                        <button type="button" data-action="add-space-before" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
-                            <span><i class="fa-solid fa-plus mr-1"></i> Tambah Spasi Sebelum Paragraf</span>
-                        </button>
-                        <button type="button" data-action="remove-space-before" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2 text-gray-500">
-                            <span><i class="fa-solid fa-minus mr-1"></i> Hapus Spasi Sebelum Paragraf</span>
-                        </button>
-                        <button type="button" data-action="add-space-after" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
-                            <span><i class="fa-solid fa-plus mr-1"></i> Tambah Spasi Sesudah Paragraf</span>
-                        </button>
-                        <button type="button" data-action="remove-space-after" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2 text-gray-500">
-                            <span><i class="fa-solid fa-minus mr-1"></i> Hapus Spasi Sesudah Paragraf</span>
-                        </button>
-                        <div class="border-t border-gray-100 dark:border-gray-800 my-1"></div>
-                        <button type="button" data-action="open-paragraph-modal" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 font-medium text-indigo-600 dark:text-indigo-400 flex items-center justify-between">
-                            <span>Opsi Spasi Baris...</span>
-                            <span>↘</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Inline Styles (Bold, Italic, Underline, Strike, Sub, Super) -->
-            <div class="flex items-center gap-0.5 pr-3 border-r border-gray-200 dark:border-gray-800">
-                <button data-cmd="bold" class="p-1.5 font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Tebal (Ctrl+B)">
-                    <strong>B</strong>
-                </button>
-                <button data-cmd="italic" class="p-1.5 italic font-serif text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Miring (Ctrl+I)">
-                    <em>I</em>
-                </button>
-                <button data-cmd="underline" class="p-1.5 underline text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Garis Bawah (Ctrl+U)">
-                    <u>U</u>
-                </button>
-                <button data-cmd="strikeThrough" class="p-1.5 line-through text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Coret (Strikethrough)">
-                    <s>S</s>
-                </button>
-                <button data-cmd="subscript" class="p-1.5 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Subskrip">
-                    X<sub>2</sub>
-                </button>
-                <button data-cmd="superscript" class="p-1.5 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Superskrip">
-                    X<sup>2</sup>
-                </button>
-            </div>
-
-            <!-- Colors & Clear -->
-            <div class="flex items-center gap-1.5 pr-3 border-r border-gray-200 dark:border-gray-800">
-                <label class="flex items-center gap-1 cursor-pointer p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800" title="Warna Teks">
-                    <span class="font-bold text-xs text-red-600">A</span>
-                    <input type="color" id="text-color-picker" value="#111827" class="w-4 h-4 rounded cursor-pointer border-0 p-0" />
-                </label>
-                <label class="flex items-center gap-1 cursor-pointer p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800" title="Warna Sorotan (Highlight)">
-                    <span class="bg-yellow-200 text-gray-900 px-1 rounded text-[10px] font-bold">ab</span>
-                    <input type="color" id="highlight-color-picker" value="#fef08a" class="w-4 h-4 rounded cursor-pointer border-0 p-0" />
-                </label>
-                <button id="btn-clear-format" class="p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Hapus Pemformatan">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                </button>
-            </div>
-
-            <!-- Paragraph Alignments (Left, Center, Right, Justify) -->
-            <div class="flex items-center gap-0.5 pr-3 border-r border-gray-200 dark:border-gray-800">
-                <button data-align="left" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Rata Kiri">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h14"></path></svg>
-                </button>
-                <button data-align="center" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Rata Tengah (Judul/Bab)">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M7 12h10M5 18h14"></path></svg>
-                </button>
-                <button data-align="right" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Rata Kanan">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M10 12h10M6 18h14"></path></svg>
-                </button>
-                <button data-align="justify" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition bg-gray-100 dark:bg-gray-800" title="Rata Kiri-Kanan / Justify (Standar Skripsi)">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
-                </button>
-                <button data-cmd="insertUnorderedList" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Daftar Poin (Bullets)">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h.01M4 12h.01M4 18h.01M8 6h12M8 12h12M8 18h12"></path></svg>
-                </button>
-                <button data-cmd="insertOrderedList" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Daftar Bernomor (Numbered List)">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 6h13M7 12h13M7 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
-                </button>
-                <button id="btn-checklist" data-cmd="insertChecklist" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Daftar Centang / Tugas (Checklist)">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                </button>
-                <button data-cmd="outdent" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Kurangi Indentasi">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path></svg>
-                </button>
-                <button data-cmd="indent" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition" title="Tambah Indentasi Paragraf">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>
-                </button>
-
-                <!-- Paragraph Shading (Microsoft Word Paint Bucket) -->
-                <div class="relative inline-block" id="paragraph-shading-wrapper">
-                    <button id="btn-paragraph-shading-dropdown" type="button" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition flex items-center gap-0.5" title="Warna Latar Paragraf (Paragraph Shading)">
-                        <svg class="w-4 h-4 text-amber-600" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M16.56 8.94L7.62 0 6.21 1.41l2.38 2.38-5.15 5.15c-.59.59-.59 1.54 0 2.12l5.5 5.5c.29.29.68.44 1.06.44s.77-.15 1.06-.44l5.5-5.5c.59-.58.59-1.53 0-2.12zM5.21 10L10 5.21 14.79 10H5.21zM19 11.5s-2 2.17-2 3.5c0 1.1.9 2 2 2s2-.9 2-2c0-1.33-2-3.5-2-3.5z"/>
-                        </svg>
-                        <svg class="w-2.5 h-2.5 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                    </button>
-                    <div id="paragraph-shading-dropdown-menu" class="hidden absolute left-0 mt-1 w-48 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-50 p-2 text-xs space-y-2">
-                        <div class="text-[10px] font-bold text-gray-400 uppercase">Warna Latar Paragraf</div>
-                        <div class="grid grid-cols-4 gap-1.5">
-                            <button type="button" data-para-shading="#fef08a" class="w-full h-6 rounded border border-amber-300 bg-[#fef08a]" title="Kuning Sorotan"></button>
-                            <button type="button" data-para-shading="#fef9c3" class="w-full h-6 rounded border border-amber-200 bg-[#fef9c3]" title="Kuning Muda"></button>
-                            <button type="button" data-para-shading="#e0f2fe" class="w-full h-6 rounded border border-sky-300 bg-[#e0f2fe]" title="Biru Lembut"></button>
-                            <button type="button" data-para-shading="#dcfce7" class="w-full h-6 rounded border border-emerald-300 bg-[#dcfce7]" title="Hijau Muda"></button>
-                            <button type="button" data-para-shading="#f3e8ff" class="w-full h-6 rounded border border-purple-300 bg-[#f3e8ff]" title="Lavender"></button>
-                            <button type="button" data-para-shading="#ffe4e6" class="w-full h-6 rounded border border-rose-300 bg-[#ffe4e6]" title="Merah Muda"></button>
-                            <button type="button" data-para-shading="#f3f4f6" class="w-full h-6 rounded border border-gray-300 bg-[#f3f4f6]" title="Abu-abu Lembut"></button>
-                            <button type="button" data-para-shading="#e5e7eb" class="w-full h-6 rounded border border-gray-400 bg-[#e5e7eb]" title="Abu-abu"></button>
-                        </div>
-                        <div class="border-t border-gray-100 dark:border-gray-800 pt-1 flex items-center justify-between">
-                            <span class="text-[11px] text-gray-500">Kustom:</span>
-                            <input type="color" id="input-custom-para-shading" value="#fef9c3" class="w-6 h-6 p-0 border border-gray-300 dark:border-gray-700 rounded cursor-pointer" />
-                        </div>
-                        <button type="button" data-para-shading="none" class="w-full py-1 text-center bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-[11px] font-semibold text-gray-700 dark:text-gray-300">
-                            Tanpa Latar (No Color)
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Paragraph Borders (Microsoft Word Paragraph Borders Menu) -->
-                <div class="relative inline-block" id="paragraph-borders-wrapper">
-                    <button id="btn-paragraph-borders-dropdown" type="button" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition flex items-center gap-0.5" title="Batas Garis Paragraf (Paragraph Borders)">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="1" stroke-width="2"/><line x1="3" y1="12" x2="21" y2="12" stroke-width="1.5" stroke-dasharray="2 2"/><line x1="12" y1="3" x2="12" y2="21" stroke-width="1.5" stroke-dasharray="2 2"/></svg>
-                        <svg class="w-2.5 h-2.5 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                    </button>
-                    <div id="paragraph-borders-dropdown-menu" class="hidden absolute left-0 mt-1 w-48 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-50 py-1 text-xs text-gray-800 dark:text-gray-200">
-                        <button type="button" data-para-border="bottom" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
-                            <span>_</span> Batas Bawah (Bottom Border)
-                        </button>
-                        <button type="button" data-para-border="top" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
-                            <span>‾</span> Batas Atas (Top Border)
-                        </button>
-                        <button type="button" data-para-border="left" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2 font-medium text-indigo-600">
-                            <span>|</span> Batas Kiri (Left / Quote Bar)
-                        </button>
-                        <button type="button" data-para-border="right" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
-                            <span>|</span> Batas Kanan (Right Border)
-                        </button>
-                        <button type="button" data-para-border="box" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
-                            <span>□</span> Kotak Paragraf (Outside Borders)
-                        </button>
-                        <div class="border-t border-gray-100 dark:border-gray-800 my-1"></div>
-                        <button type="button" data-para-border="none" class="w-full px-3 py-1.5 text-left hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 flex items-center gap-2">
-                            <span><i class="fa-solid fa-xmark mr-1"></i></span> Tanpa Batas (No Border)
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Sort Paragraphs (Microsoft Word A-Z) -->
-                <button type="button" id="btn-sort-paragraphs-modal" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition font-bold text-[11px] flex items-center" title="Urutkan Paragraf Alfabetis (A-Z)">
-                    <span>A↓Z</span>
-                </button>
-
-                <!-- Show/Hide Formatting Marks (Microsoft Word Pilcrow ¶) -->
-                <button type="button" id="btn-toggle-formatting-marks" class="p-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition font-serif font-black text-xs leading-none" title="Tampilkan/Sembunyikan Tanda Pemformatan (¶ Pilcrow - Format Paragraf Word)">
-                    ¶
-                </button>
-
-                <!-- Text Direction (LTR / RTL BiDi) -->
-                <div class="flex items-center gap-0.5 border border-gray-200 dark:border-gray-700 rounded p-0.5" title="Arah Teks Paragraf (Bi-Directional LTR / RTL)">
+            <div class="flex items-center gap-0.5 border border-gray-200 dark:border-gray-700 rounded p-0.5" title="Arah Teks Paragraf (Bi-Directional LTR / RTL)">
                     <button type="button" id="btn-text-dir-ltr" class="px-1 py-0.5 text-[10px] font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded" title="Arah Teks Kiri ke Kanan (LTR)">
                         LTR
                     </button>
@@ -1475,129 +1280,109 @@
                         RTL
                     </button>
                 </div>
-
-                <button id="btn-open-paragraph-modal" data-action="open-paragraph-modal" class="p-1 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition ml-0.5" title="Kotak Dialog Format Paragraf (Microsoft Word Paragraph Options)">
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                </button>
-            </div>
-
-            <!-- Quick Styles Gallery (Word Style Bar) -->
-            <div class="flex items-center gap-1 pr-3 border-r border-gray-200 dark:border-gray-800">
-                <button data-quick-style="p" class="quick-style-btn px-2 py-1 rounded bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 text-xs">
-                    Normal
-                </button>
-                <button data-quick-style="h1" class="quick-style-btn px-2 py-1 rounded bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700 font-bold text-xs">
-                    Judul 1 (Bab)
-                </button>
-                <button data-quick-style="h2" class="quick-style-btn px-2 py-1 rounded bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-gray-700 font-semibold text-xs">
-                    Judul 2
-                </button>
-                <button data-quick-style="blockquote" class="quick-style-btn px-2 py-1 rounded bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700 italic text-xs">
-                    Kutipan
-                </button>
-            </div>
-
-            <!-- Search / Find & Replace -->
-            <div class="flex items-center gap-1">
-                <button data-action="find-replace" class="px-2.5 py-1 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-xs flex items-center gap-1.5 transition" title="Cari & Ganti Kata (Ctrl+F)">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                    <span>Cari & Ganti</span>
-                </button>
-            </div>
+            <button data-quick-style="h4">Heading 4</button>
+            <button data-quick-style="h5">Heading 5</button>
+            <button data-quick-style="h6">Heading 6</button>
         </div>
+        <!-- Ribbon Panel 1: BERANDA (HOME) -->
+        @include('editor-home')
 
         <!-- Ribbon Panel 2: SISIPKAN (INSERT) -->
-        <div data-ribbon-panel="insert" class="hidden items-center px-3 sm:px-4 py-2 gap-2 sm:gap-3 overflow-x-auto no-scrollbar text-xs flex-nowrap 2xl:flex-wrap">
-            <button data-action="open-file-modal" class="px-3 py-1.5 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 rounded font-medium flex items-center gap-1.5 hover:bg-indigo-100 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                <span>Buka Dokumen Lokal</span>
-            </button>
 
-            <!-- Halaman Sampul & Pemisah -->
-            <button data-action="insert-cover-modal" class="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded font-medium flex items-center gap-1.5 hover:bg-gray-100 transition">
-                <span><i class="fa-solid fa-book mr-1"></i> Halaman Sampul</span>
-            </button>
-
-            <button onclick="window.documentEngine.insertPageBreak()" class="px-3 py-1.5 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 rounded font-medium flex items-center gap-1.5 hover:bg-indigo-100 transition">
-                <span><i class="fa-solid fa-file mr-1"></i> Pemisah Halaman</span>
-            </button>
-
-            <!-- Insert Table of Contents -->
-            <button id="btn-insert-toc" class="px-3 py-1.5 bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200 rounded font-semibold flex items-center gap-1.5 hover:bg-indigo-200 transition cursor-pointer">
-                <span><i class="fa-solid fa-file-lines mr-1"></i> Daftar Isi Otomatis</span>
-            </button>
-
-            <!-- Insert Bibliography (Daftar Pustaka) -->
-            <button data-action="insert-bibliography-quick" class="px-3 py-1.5 bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200 rounded font-semibold flex items-center gap-1.5 hover:bg-indigo-200 transition cursor-pointer" title="Sisipkan Daftar Pustaka (Bibliography) Otomatis seperti Word">
-                <span><i class="fa-solid fa-book-bookmark mr-1"></i> Daftar Pustaka</span>
-            </button>
-
-            <button data-action="insert-table-modal" class="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded font-medium flex items-center gap-1.5 hover:bg-gray-100 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-                <span>Tabel</span>
-            </button>
-
-            <button data-action="insert-image-modal" class="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded font-medium flex items-center gap-1.5 hover:bg-gray-100 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                <span>Gambar</span>
-            </button>
-
-            <button data-action="insert-link-modal" class="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded font-medium flex items-center gap-1.5 hover:bg-gray-100 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
-                <span>Tautan (Link)</span>
-            </button>
-
-            <button data-action="insert-symbols-modal" class="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded font-medium flex items-center gap-1.5 hover:bg-gray-100 transition">
-                <span>Ω Simbol Khusus</span>
-            </button>
-
-            <button data-action="insert-equation-modal" class="px-3 py-1.5 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 rounded font-medium flex items-center gap-1.5 hover:bg-indigo-100 transition" title="Sisipkan rumus atau persamaan matematika (LaTeX)">
-                <span class="font-bold font-serif text-sm text-indigo-600 dark:text-indigo-400">∑</span>
-                <span>Rumus Matematika (LaTeX)</span>
-            </button>
-
-            <button data-action="header-footer-modal" class="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded font-medium flex items-center gap-1.5 hover:bg-gray-100 transition" title="Konfigurasi running header, footer, dan nomor halaman">
-                <span><i class="fa-solid fa-clipboard mr-1"></i> Header &amp; Footer</span>
-            </button>
-
-            <button data-action="page-number-modal" class="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded font-medium flex items-center gap-1.5 hover:bg-gray-100 transition" title="Format dan penomoran halaman">
-                <span>#️⃣ Nomor Halaman</span>
-            </button>
-
-            <button onclick="window.documentEngine.insertCallout('info', 'Catatan Penelitian', 'Informasi terverifikasi untuk analisis bab selanjutnya.')" class="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded font-medium flex items-center gap-1.5 hover:bg-gray-100 transition">
-                <span><i class="fa-solid fa-comment-dots mr-1"></i> Callout Box</span>
-            </button>
-
-            <button onclick="window.documentEngine.insertHorizontalRule()" class="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded font-medium flex items-center gap-1.5 hover:bg-gray-100 transition">
-                <span>— Garis Pemisah</span>
-            </button>
-
-            <!-- Drop Cap (Microsoft Word Drop Cap Suite) -->
-            <div class="relative inline-block" id="drop-cap-dropdown-wrapper">
-                <button id="btn-drop-cap-dropdown" type="button" class="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded font-medium flex items-center gap-1.5 hover:bg-gray-100 transition" title="Huruf Awal Kapital Besar (Drop Cap)">
-                    <span class="font-serif font-black text-sm text-indigo-600">A</span>
-                    <span>Drop Cap</span>
-                    <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+        <div data-ribbon-panel="insert" class="hidden ribbon-commands-panel">
+            <div class="ribbon-commands" role="group" aria-label="Halaman">
+                <button data-action="open-file-modal">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    <span>Buka Dokumen Lokal</span>
                 </button>
-                <div id="drop-cap-dropdown-menu" class="hidden absolute left-0 mt-1 w-52 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-50 py-1 text-xs text-gray-800 dark:text-gray-200">
-                    <button type="button" data-drop-cap-preset="none" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
-                        <span><i class="fa-solid fa-ban mr-1"></i></span> Tidak Ada (None)
+                <button data-action="insert-cover-modal">
+                    <i class="fa-solid fa-book mr-1"></i> <span>Halaman Sampul</span>
+                </button>
+                <button onclick="window.documentEngine.insertPageBreak()">
+                    <i class="fa-solid fa-file mr-1"></i> <span>Pemisah Halaman</span>
+                </button>
+                <span class="group-name">Halaman</span>
+            </div>
+            <div class="ribbon-commands" role="group" aria-label="Referensi">
+                <button id="btn-insert-toc">
+                    <i class="fa-solid fa-file-lines mr-1"></i> <span>Daftar Isi Otomatis</span>
+                </button>
+                <!-- Insert Bibliography (Daftar Pustaka) -->
+                <button data-action="insert-bibliography-quick" title="Sisipkan Daftar Pustaka (Bibliography) Otomatis seperti Word">
+                    <i class="fa-solid fa-book-bookmark mr-1"></i> <span>Daftar Pustaka</span>
+                </button>
+                <span class="group-name">Referensi</span>
+            </div>
+            <div class="ribbon-commands" role="group" aria-label="Objek">
+                <button data-action="insert-table-modal">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    <span>Tabel</span>
+                </button>
+                <button data-action="insert-image-modal">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <span>Gambar</span>
+                </button>
+                <button data-action="insert-link-modal">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
+                    <span>Tautan (Link)</span>
+                </button>
+                <span class="group-name">Objek</span>
+            </div>
+            <div class="ribbon-commands" role="group" aria-label="Simbol">
+                <button data-action="insert-symbols-modal">
+                    <span class="math-glyph">Ω</span><span>Simbol Khusus</span>
+                </button>
+                <button data-action="insert-equation-modal" title="Sisipkan rumus atau persamaan matematika (LaTeX)">
+                    <span class="font-bold font-serif text-sm text-indigo-600 dark:text-indigo-400">∑</span>
+                    <span title="Rumus Matematika (LaTeX)">Rumus LaTeX</span>
+                </button>
+                <span class="group-name">Simbol</span>
+            </div>
+            <div class="ribbon-commands" role="group" aria-label="Header dan footer">
+                <button data-action="header-footer-modal" title="Konfigurasi running header, footer, dan nomor halaman">
+                    <i class="fa-solid fa-clipboard mr-1"></i> <span>Header &amp; Footer</span>
+                </button>
+                <button data-action="page-number-modal" title="Format dan penomoran halaman">
+                    <span class="math-glyph">#</span><span>Nomor Halaman</span>
+                </button>
+                <span class="group-name">Header dan footer</span>
+            </div>
+            <div class="ribbon-commands" role="group" aria-label="Teks">
+                <button onclick="window.documentEngine.insertCallout('info', 'Catatan Penelitian', 'Informasi terverifikasi untuk analisis bab selanjutnya.')">
+                    <i class="fa-solid fa-comment-dots mr-1"></i> <span>Callout Box</span>
+                </button>
+                <button onclick="window.documentEngine.insertHorizontalRule()">
+                    <span class="math-glyph">─</span><span>Garis Pemisah</span>
+                </button>
+                <!-- Drop Cap (Microsoft Word Drop Cap Suite) -->
+                <div class="relative inline-block" id="drop-cap-dropdown-wrapper">
+                    <button id="btn-drop-cap-dropdown" type="button" title="Huruf Awal Kapital Besar (Drop Cap)">
+                        <span class="font-serif font-black text-sm text-indigo-600">A</span>
+                        <span>Drop Cap</span>
+                        <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                     </button>
-                    <button type="button" data-drop-cap-preset="dropped" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
-                        <span class="font-serif font-black text-indigo-600">A</span> Turun di Naskah (Dropped)
-                    </button>
-                    <button type="button" data-drop-cap-preset="margin" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
-                        <span class="font-serif font-black text-indigo-600">|A</span> Di Margin (In Margin)
-                    </button>
-                    <div class="border-t border-gray-100 dark:border-gray-800 my-1"></div>
-                    <button type="button" data-action="open-drop-cap-modal" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 text-indigo-600 dark:text-indigo-400 font-medium">
-                        Opsi Drop Cap...
-                    </button>
+                    <div id="drop-cap-dropdown-menu" class="hidden absolute left-0 mt-1 w-52 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-50 py-1 text-xs text-gray-800 dark:text-gray-200">
+                        <button type="button" data-drop-cap-preset="none" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
+                            <span><i class="fa-solid fa-ban mr-1"></i></span> Tidak Ada (None)
+                        </button>
+                        <button type="button" data-drop-cap-preset="dropped" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
+                            <span class="font-serif font-black text-indigo-600">A</span> Turun di Naskah (Dropped)
+                        </button>
+                        <button type="button" data-drop-cap-preset="margin" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 flex items-center gap-2">
+                            <span class="font-serif font-black text-indigo-600">|A</span> Di Margin (In Margin)
+                        </button>
+                        <div class="border-t border-gray-100 dark:border-gray-800 my-1"></div>
+                        <button type="button" data-action="open-drop-cap-modal" class="w-full px-3 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-gray-800 text-indigo-600 dark:text-indigo-400 font-medium">
+                            Opsi Drop Cap...
+                        </button>
+                    </div>
                 </div>
+                <span class="group-name">Teks</span>
             </div>
         </div>
 
         <!-- Ribbon Panel 3: TATA LETAK (LAYOUT) -->
+
         <div data-ribbon-panel="layout" class="hidden items-center px-3 sm:px-4 py-2 gap-2 sm:gap-3 overflow-x-auto no-scrollbar text-xs flex-nowrap 2xl:flex-wrap">
             <!-- Group 1: Page Setup (Margins, Size, Orientation, Dialog Launcher) -->
             <div class="flex items-center gap-2 pr-3 border-r border-gray-200 dark:border-gray-800">
@@ -1980,7 +1765,7 @@
 
             <!-- PUEBI & Tata Bahasa -->
             <div class="flex items-center gap-1.5 pr-3 border-r border-gray-200 dark:border-gray-800">
-                <button id="btn-puebi-check" onclick="window.wordcraftAi.executeAction('grammar')" class="px-3 py-1.5 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 rounded font-semibold flex items-center gap-1.5 hover:bg-emerald-100 transition cursor-pointer">
+                <button id="btn-puebi-check" class="px-3 py-1.5 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 rounded font-semibold flex items-center gap-1.5 hover:bg-emerald-100 transition cursor-pointer">
                     <span><i class="fa-solid fa-screwdriver-wrench mr-1"></i> Koreksi PUEBI</span>
                 </button>
                 <button id="btn-word-stats" data-action="open-stats-modal" class="px-2.5 py-1.5 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded font-medium flex items-center gap-1.5 hover:bg-gray-100 transition cursor-pointer" title="Hitung Kata & Statistik">
@@ -2033,7 +1818,7 @@
                 <!-- 6. Academic Web Search Engine -->
                 <button data-action="open-academic-search" class="px-2.5 py-1.5 bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 rounded font-medium flex items-center gap-1.5 hover:bg-purple-100 transition cursor-pointer border border-purple-200 dark:border-purple-800 shadow-2xs" title="Cari Jurnal Ilmiah, Buku, dan Artikel Online (CrossRef, Google Scholar, DOI)">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                    <span><i class="fa-solid fa-magnifying-glass mr-1"></i> Mesin Pencari Pustaka</span>
+                    <span>Cari Pustaka</span>
                 </button>
             </div>
 
@@ -2046,7 +1831,7 @@
         <!-- Ribbon Panel 5: TAMPILAN (VIEW) -->
         <div data-ribbon-panel="view" class="hidden items-center px-3 sm:px-4 py-2 gap-2 sm:gap-3 overflow-x-auto no-scrollbar text-xs flex-nowrap 2xl:flex-wrap">
             <div class="flex items-center gap-1.5 pr-3 border-r border-gray-200 dark:border-gray-800 shrink-0">
-                <button data-layout-mode="print" class="px-2.5 py-1 text-indigo-600 font-bold bg-indigo-50 dark:bg-indigo-950/40 rounded transition">
+                <button data-layout-mode="print" aria-pressed="true" class="px-2.5 py-1 text-indigo-600 font-bold bg-indigo-50 dark:bg-indigo-950/40 rounded transition">
                     Tata Letak Cetak A4
                 </button>
                 <button data-layout-mode="web" class="px-2.5 py-1 text-gray-600 dark:text-gray-400 hover:bg-gray-100 rounded transition">
@@ -2063,7 +1848,7 @@
                     <span>Penggaris Metrik</span>
                 </button>
                 <button id="btn-toggle-outline" class="px-2 py-1 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-xs flex items-center gap-1 cursor-pointer">
-                    <input type="checkbox" checked class="pointer-events-none" />
+                    <input type="checkbox" class="pointer-events-none" tabindex="-1" />
                     <span>Struktur Dokumen (Outline)</span>
                 </button>
             </div>
@@ -2085,6 +1870,7 @@
                         <span>Sistem</span>
                     </button>
                 </div>
+                <button type="button" id="dim-paper" aria-pressed="false" class="px-3 py-2 shrink-0 rounded" title="Redupkan kertas di tema gelap">Kertas Redup</button>
                 <button id="btn-toggle-dark-sheet" class="px-2.5 py-1 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded text-xs flex items-center gap-1.5 cursor-pointer border border-gray-200 dark:border-gray-700 transition" title="Ganti Warna Lembar Kertas (Terang / Gelap)">
                     <span id="sheet-theme-icon"><i class="fa-solid fa-file"></i></span>
                     <span id="sheet-theme-label">Lembar Putih</span>
@@ -2100,34 +1886,36 @@
         </div>
 
         <!-- Ribbon Panel 6: ASISTEN AI XISHIE STUDIO -->
-        <div data-ribbon-panel="ai" class="hidden items-center px-3 sm:px-4 py-2 gap-2 overflow-x-auto no-scrollbar text-xs flex-nowrap 2xl:flex-wrap bg-purple-50/50 dark:bg-purple-950/20">
-            <span class="text-xs font-semibold text-purple-700 dark:text-purple-300">Aksi Cepat Xishie Studio:</span>
-            <button onclick="window.wordcraftAi.executeAction('continue')" class="px-2.5 py-1 bg-white dark:bg-gray-800 border border-purple-200 rounded font-medium text-purple-800 dark:text-purple-200 hover:bg-purple-100 transition shadow-2xs">
-                <i class="fa-solid fa-bolt mr-1"></i> Lanjutkan Tulisan
-            </button>
-            <button onclick="window.wordcraftAi.executeAction('elaborate')" class="px-2.5 py-1 bg-white dark:bg-gray-800 border border-purple-200 rounded font-medium text-purple-800 dark:text-purple-200 hover:bg-purple-100 transition shadow-2xs">
-                <i class="fa-solid fa-magnifying-glass mr-1"></i> Elaborasi Gagasan
-            </button>
-            <button onclick="window.wordcraftAi.executeAction('rewrite')" class="px-2.5 py-1 bg-white dark:bg-gray-800 border border-purple-200 rounded font-medium text-purple-800 dark:text-purple-200 hover:bg-purple-100 transition shadow-2xs">
-                <i class="fa-solid fa-pen-nib mr-1"></i> Parafrase Nada
-            </button>
-            <button onclick="window.wordcraftAi.executeAction('grammar')" class="px-2.5 py-1 bg-white dark:bg-gray-800 border border-purple-200 rounded font-medium text-purple-800 dark:text-purple-200 hover:bg-purple-100 transition shadow-2xs">
-                <i class="fa-solid fa-screwdriver-wrench mr-1"></i> Koreksi PUEBI
-            </button>
-            <button onclick="window.wordcraftAi.executeAction('summarize')" class="px-2.5 py-1 bg-white dark:bg-gray-800 border border-purple-200 rounded font-medium text-purple-800 dark:text-purple-200 hover:bg-purple-100 transition shadow-2xs">
-                <i class="fa-solid fa-file-pen mr-1"></i> Ringkas Naskah
-            </button>
-            <button onclick="window.wordcraftAi.executeAction('brainstorm')" class="px-2.5 py-1 bg-white dark:bg-gray-800 border border-purple-200 rounded font-medium text-purple-800 dark:text-purple-200 hover:bg-purple-100 transition shadow-2xs">
-                <i class="fa-solid fa-lightbulb mr-1"></i> Brainstorm Ide
-            </button>
+        <div data-ribbon-panel="ai" class="hidden ribbon-commands-panel">
+            <div class="ribbon-commands" role="group" aria-label="Aksi Cepat Xishie Studio">
+                <button onclick="window.wordcraftAi.executeAction('continue')">
+                    <i class="fa-solid fa-bolt mr-1"></i> Lanjutkan Tulisan
+                </button>
+                <button onclick="window.wordcraftAi.executeAction('elaborate')">
+                    <i class="fa-solid fa-magnifying-glass mr-1"></i> Elaborasi Gagasan
+                </button>
+                <button onclick="window.wordcraftAi.executeAction('rewrite')">
+                    <i class="fa-solid fa-pen-nib mr-1"></i> Parafrase Nada
+                </button>
+                <button onclick="window.wordcraftAi.executeAction('grammar')">
+                    <i class="fa-solid fa-screwdriver-wrench mr-1"></i> Koreksi PUEBI
+                </button>
+                <button onclick="window.wordcraftAi.executeAction('summarize')">
+                    <i class="fa-solid fa-file-pen mr-1"></i> Ringkas Naskah
+                </button>
+                <button onclick="window.wordcraftAi.executeAction('brainstorm')">
+                    <i class="fa-solid fa-lightbulb mr-1"></i> Brainstorm Ide
+                </button>
+                <span class="group-name">Aksi Cepat Xishie Studio</span>
+            </div>
         </div>
     </div>
 
     <!-- ========================================================================= -->
     <!-- 3. METRIC HORIZONTAL RULER BAR                                            -->
     <!-- ========================================================================= -->
-    <div id="ruler-bar" class="hidden lg:flex h-6 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 items-center justify-center shrink-0 no-print overflow-hidden relative select-none">
-        <div class="h-full flex relative px-0" id="ruler-container" style="width: 210mm; max-width: 100%;">
+    <div id="ruler-bar" class="h-6 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 items-center justify-center shrink-0 no-print overflow-hidden relative select-none">
+        <div class="h-full flex relative px-0" id="ruler-container" style="width: 210mm;">
             <!-- Left Margin Shaded Area -->
             <div id="ruler-left-shade" class="absolute top-0 bottom-0 left-0 bg-gray-200/70 dark:bg-gray-800/80 pointer-events-none" style="width: 40mm;"></div>
             <!-- Right Margin Shaded Area -->
@@ -2167,23 +1955,20 @@
         <div id="outline-backdrop" class="hidden fixed inset-0 bg-black/40 backdrop-blur-xs z-30 2xl:hidden" onclick="window.uiController.toggleOutline(false)"></div>
 
         <!-- Left Document Outline Sidebar (Google Docs inspired) -->
-        <aside id="outline-sidebar" class="hidden 2xl:flex fixed 2xl:static inset-y-0 left-0 z-40 2xl:z-10 w-72 max-w-[85vw] 2xl:w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 shrink-0 flex-col no-print shadow-2xl 2xl:shadow-none transition-all duration-200">
-            <div class="p-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-                <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="text-xs font-bold uppercase tracking-wider text-gray-500 truncate">Struktur Dokumen (Outline)</span>
-                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold shrink-0">Bab & Subbab</span>
-                </div>
-                <button type="button" onclick="window.uiController.toggleOutline(false)" class="2xl:hidden p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer" title="Tutup Outline">
+        <aside id="outline-sidebar" class="hidden flex fixed 2xl:static inset-y-0 left-0 z-40 2xl:z-10 w-72 max-w-[85vw] 2xl:w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 shrink-0 flex-col no-print shadow-2xl 2xl:shadow-none writing-pane">
+            <div class="pane-heading">
+                <h2>Struktur dokumen</h2>
+                <button type="button" onclick="window.uiController.toggleOutline(false)" class="pane-close" title="Tutup Outline">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
             <!-- Search Outline Input -->
-            <div class="p-2 border-b border-gray-100 dark:border-gray-800">
+            <div class="pane-search">
                 <div class="relative flex items-center">
                     <input
                         type="text"
                         id="outline-search-input"
-                        placeholder="Cari bab atau subbab..."
+                        placeholder="Cari bab atau subbab" aria-label="Cari bab atau subbab"
                         class="w-full text-xs px-2.5 py-1.5 pl-7 border border-gray-200 dark:border-gray-700 rounded-md bg-gray-50 dark:bg-gray-800 focus:bg-white dark:focus:bg-gray-900 outline-none focus:border-indigo-500 transition"
                     />
                     <svg class="w-3.5 h-3.5 text-gray-400 absolute left-2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2196,10 +1981,7 @@
                     <!-- Populated dynamically by DocumentEngine -->
                 </ul>
             </div>
-            <div class="p-3 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/40 text-[11px] text-gray-500">
-                <div class="font-semibold text-gray-700 dark:text-gray-300 mb-1">Penyelarasan Format Cerdas:</div>
-                <p>Heading dan Bab (BAB I, BAB II, 1.1, dst.) otomatis dideteksi dan dinavigasikan.</p>
-            </div>
+            <p class="pane-note">Pilih judul bab atau subbab untuk membukanya di naskah.</p>
         </aside>
 
         <!-- Center Document Canvas Area -->
@@ -2216,18 +1998,15 @@
                 </div>
             </div>
 
-            <!-- Floating Selection Bubble Menu (Google Docs style) -->
-            <div id="bubble-menu" class="hidden fixed bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900 px-2 py-1 rounded-lg shadow-xl z-40 items-center gap-1 text-xs border border-gray-700 no-print max-w-[calc(100vw-1.5rem)] overflow-x-auto no-scrollbar">
-                <button data-cmd="bold" class="p-1 hover:bg-gray-800 dark:hover:bg-gray-200 rounded font-bold" title="Tebal (Ctrl+B)">B</button>
-                <button data-cmd="italic" class="p-1 hover:bg-gray-800 dark:hover:bg-gray-200 rounded italic" title="Miring (Ctrl+I)">I</button>
-                <button data-cmd="underline" class="p-1 hover:bg-gray-800 dark:hover:bg-gray-200 rounded underline" title="Garis Bawah (Ctrl+U)">U</button>
-                <span class="w-px h-3.5 bg-gray-700 dark:bg-gray-300 mx-0.5"></span>
-                <button data-align="center" class="p-1 hover:bg-gray-800 dark:hover:bg-gray-200 rounded" title="Rata Tengah">Tengah</button>
-                <button data-align="justify" class="p-1 hover:bg-gray-800 dark:hover:bg-gray-200 rounded" title="Justify">Justify</button>
-                <span class="w-px h-3.5 bg-gray-700 dark:bg-gray-300 mx-0.5"></span>
-                <button data-action="insert-link-modal" class="p-1 hover:bg-gray-800 dark:hover:bg-gray-200 rounded" title="Tautan"><i class="fa-solid fa-link text-xs"></i></button>
-                <button id="bubble-ask-ai" class="px-2 py-0.5 bg-indigo-600 text-white rounded text-[11px] font-semibold flex items-center gap-1 hover:bg-indigo-500 transition" title="Tanya AI Xishie Studio">
-                    <span><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Xishie Studio AI</span>
+            <div id="bubble-menu" role="group" aria-label="Alat seleksi teks" class="hidden fixed z-40 items-center no-print">
+                <button data-cmd="bold" class="font-bold" aria-label="Tebal" title="Tebal (Ctrl+B)">B</button>
+                <button data-cmd="italic" class="italic" aria-label="Miring" title="Miring (Ctrl+I)">I</button>
+                <button data-cmd="underline" class="underline" aria-label="Garis bawah" title="Garis Bawah (Ctrl+U)">U</button>
+                <button data-align="center" title="Rata tengah">Tengah</button>
+                <button data-align="justify" title="Rata kiri dan kanan">Rata kanan kiri</button>
+                <button data-action="insert-link-modal" aria-label="Sisipkan tautan" title="Tautan"><i class="fa-solid fa-link"></i></button>
+                <button id="bubble-ask-ai" title="Tanya AI Xishie Studio">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Xishie Studio AI
                 </button>
             </div>
 
@@ -2340,7 +2119,7 @@
             <!-- A4 Document Multi-Page Sheets Container -->
             <div id="document-pages-wrapper" class="w-full flex flex-col items-center relative py-2 sm:py-4 px-2 sm:px-6 md:px-14 min-w-0">
                 <!-- Vertical Metric Ruler (Microsoft Word Standard) -->
-                <div id="vertical-ruler" class="hidden 2xl:flex w-5 shrink-0 bg-gray-50 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex-col absolute left-2 sm:left-4 top-4 select-none no-print rounded-xs overflow-hidden shadow-2xs z-10" style="height: 297mm;" title="Penggaris Vertikal (Klik ganda untuk Penyetelan Margin)">
+                <div id="vertical-ruler" class="w-5 shrink-0 bg-gray-50 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex-col absolute left-2 sm:left-4 top-4 select-none no-print rounded-xs overflow-hidden shadow-2xs z-10" style="height: 297mm;" title="Penggaris Vertikal (Klik ganda untuk Penyetelan Margin)">
                     <!-- Top Margin Shaded Area -->
                     <div id="v-ruler-top-shade" class="w-full bg-gray-200/70 dark:bg-gray-800/80 pointer-events-none absolute top-0 left-0" style="height: 40mm;"></div>
                     <!-- Bottom Margin Shaded Area -->
@@ -2368,10 +2147,7 @@
                         contenteditable="true"
                         spellcheck="true"
                         role="textbox"
-                        aria-multiline="true"
-                    >
-                        {!! $initialContent !!}
-                    </div>
+                        aria-multiline="true" lang="id">{!! $initialContent !!}</div>
 
                     <!-- Page Footer Simulation (Print Layout - Clean without synthetic page marks) -->
                     <footer class="page-sheet-footer flex items-center justify-between text-[11px] text-gray-400 pt-2 border-t border-gray-100 dark:border-gray-800 select-none cursor-pointer transition hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 rounded px-1 -mx-1" title="Footer belum diterapkan (Klik untuk mengatur)" data-action="header-footer-modal">
@@ -2405,20 +2181,37 @@
 
         </section>
 
+        <aside id="pdf-reader" hidden class="no-print" aria-label="PDF sumber">
+            <header><strong id="pdf-title"></strong><button type="button" id="pdf-close">Tutup</button></header>
+            <div class="pdf-navigation">
+                <button id="pdf-prev" aria-label="Halaman sebelumnya"><i class="fa-solid fa-chevron-left"></i></button>
+                <label>Halaman <input type="number" aria-label="Nomor halaman PDF" id="pdf-number" min="1" value="1"></label>
+                <span id="pdf-total"></span>
+                <button id="pdf-next" aria-label="Halaman berikutnya"><i class="fa-solid fa-chevron-right"></i></button>
+                <button id="pdf-zoom-out" aria-label="Perkecil PDF">−</button>
+                <button id="pdf-zoom-in" aria-label="Perbesar PDF">+</button>
+            </div>
+            <p id="pdf-status" role="status"></p>
+            <div id="pdf-viewport" tabindex="0" aria-label="Halaman PDF"></div>
+            <details id="pdf-evidence"><summary>Kutipan tersimpan</summary>
+                <blockquote></blockquote><p></p>
+            </details>
+        </aside>
+
         <!-- Mobile Wordcraft AI Backdrop Overlay -->
         <div id="wordcraft-backdrop" class="hidden fixed inset-0 bg-black/40 backdrop-blur-xs z-30 2xl:hidden" onclick="window.uiController.toggleWordcraftSidebar(false)"></div>
 
         <!-- Right Xishie Studio AI Drawer (https://github.com/storytold/wordcraft inspired) -->
-        <aside id="wordcraft-sidebar" class="hidden fixed 2xl:static inset-y-0 right-0 z-40 2xl:z-10 w-full sm:w-96 2xl:w-80 max-w-full bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-800 shrink-0 flex flex-col no-print shadow-2xl 2xl:shadow-none transition-all duration-200">
+        <aside id="wordcraft-sidebar" class="hidden fixed 2xl:static inset-y-0 right-0 z-40 2xl:z-10 w-full sm:w-96 2xl:w-80 max-w-full bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-800 shrink-0 flex flex-col no-print shadow-2xl 2xl:shadow-none writing-pane">
             <!-- Studio Header -->
-            <div class="p-3.5 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-gray-900 dark:to-gray-800">
+            <div class="pane-heading">
                 <div class="flex items-center gap-2">
-                    <span class="p-1 rounded bg-indigo-600 text-white">
+                    <span class="pane-symbol">
                         <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"></path></svg>
                     </span>
-                    <h2 class="font-bold text-xs uppercase tracking-wider text-gray-800 dark:text-gray-100">Xishie Studio AI</h2>
+                    <h2>Xishie Studio AI</h2>
                 </div>
-                <button onclick="window.uiController.toggleWordcraftSidebar(false)" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1">
+                <button onclick="window.uiController.toggleWordcraftSidebar(false)" class="pane-close" aria-label="Tutup asisten AI">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
@@ -2428,21 +2221,21 @@
                 $editorProviders = (isset($aiProviders) && $aiProviders->isNotEmpty())
                     ? $aiProviders
                     : \App\Models\AiProvider::active()->latest()->get();
+                    $editorProviders = $editorProviders->filter(fn ($provider) => \App\Services\AiUsageMode::accepts($provider))->values();
                 $selectedEditorProvider = $editorProviders->first();
             @endphp
-            <div class="p-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-800/40">
-                <label for="wordcraft-provider-search-trigger" class="block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">
-                    Pilih AI Provider:
-                </label>
+            <div class="pane-section">
+                <a href="{{ route('panel.ai-studio.index') }}#ai-usage" class="pane-meta underline" target="_blank" rel="noopener">Mode AI · {{ \App\Services\AiUsageMode::LABELS[\App\Services\AiUsageMode::current()] }}</a>
+                    <label for="wordcraft-provider-search-trigger" class="pane-label">Penyedia AI</label>
 
                 <!-- Hidden Native Select for programmatic compatibility -->
                 <select id="wordcraft-provider-select" name="provider" class="hidden">
                     @forelse($editorProviders as $p)
-                        <option value="{{ $p->uuid }}" {{ $loop->first ? 'selected' : '' }} data-name="{{ $p->name }}" data-label="{{ $p->provider_label }}" data-badge="{{ $p->badge_color }}" data-driver="{{ $p->provider }}">
-                            {{ $p->name }} ({{ $p->provider_label }})
+                        <option value="{{ $p->uuid }}" {{ $loop->first ? 'selected' : '' }} data-name="{{ $p->display_name }}" data-label="{{ $p->provider_label }}" data-badge="{{ $p->badge_color }}" data-driver="{{ $p->provider }}">
+                            {{ $p->display_name }} ({{ $p->provider_label }})
                         </option>
                     @empty
-                        <option value="" disabled selected>Belum ada provider aktif</option>
+                        <option value="" disabled selected>Belum ada penyedia aktif</option>
                     @endforelse
                 </select>
 
@@ -2451,19 +2244,11 @@
                     <button
                         type="button"
                         id="wordcraft-provider-search-trigger"
-                        class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none cursor-pointer flex items-center justify-between text-left shadow-xs transition hover:border-indigo-300 dark:hover:border-indigo-600"
+                        class="pane-input flex w-full items-center justify-between"
                         aria-haspopup="listbox"
                         aria-expanded="false"
                     >
-                        <span id="wordcraft-provider-selected-text" class="truncate flex items-center gap-1.5 font-semibold text-xs">
-                            @if($selectedEditorProvider)
-                                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                                <span class="truncate font-bold text-gray-900 dark:text-white">{{ $selectedEditorProvider->name }}</span>
-                                <span class="text-[10px] px-1.5 py-0.2 rounded font-normal shrink-0 {{ $selectedEditorProvider->badge_color }}">{{ $selectedEditorProvider->provider_label }}</span>
-                            @else
-                                <span class="text-gray-400">Pilih AI Provider</span>
-                            @endif
-                        </span>
+                        <span id="wordcraft-provider-selected-text" class="truncate">{{ $selectedEditorProvider?->display_name ?? 'Belum ada penyedia aktif' }}</span>
                         <div class="pointer-events-none flex items-center pl-1 text-gray-500">
                             <i id="wordcraft-provider-chevron" class="fa-solid fa-chevron-down text-[10px] transition-transform duration-150"></i>
                         </div>
@@ -2472,7 +2257,7 @@
                     <!-- Searchable Dropdown Panel -->
                     <div
                         id="wordcraft-provider-dropdown"
-                        class="hidden absolute z-50 left-0 right-0 mt-1 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xl overflow-hidden animate-in fade-in zoom-in-95"
+                        class="hidden absolute z-50 left-0 right-0 mt-1 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-md overflow-hidden"
                     >
                         <!-- Search Input Inside Select -->
                         <div class="p-2 border-b border-gray-100 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-800/60">
@@ -2480,7 +2265,7 @@
                                 <input
                                     type="text"
                                     id="wordcraft-provider-search-input"
-                                    placeholder="Cari AI provider..."
+                                    aria-label="Cari penyedia AI" placeholder="Cari penyedia AI"
                                     class="w-full pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                     autocomplete="off"
                                 />
@@ -2496,20 +2281,16 @@
                         >
                             @forelse($editorProviders as $p)
                                 <li
-                                    class="wordcraft-provider-option-item p-2 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer flex items-center justify-between transition-colors {{ $loop->first ? 'bg-indigo-50/80 dark:bg-indigo-950/60 font-bold' : '' }}"
+                                    class="wordcraft-provider-option-item"
+                                    aria-selected="{{ $loop->first ? 'true' : 'false' }}"
                                     data-uuid="{{ $p->uuid }}"
-                                    data-name="{{ $p->name }}"
+                                    data-name="{{ $p->display_name }}"
                                     data-label="{{ $p->provider_label }}"
                                     data-badge="{{ $p->badge_color }}"
                                     role="option"
                                 >
-                                    <div class="flex items-center gap-2 truncate">
-                                        <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                                        <span class="wordcraft-provider-option-name truncate text-gray-900 dark:text-white">{{ $p->name }}</span>
-                                    </div>
-                                    <span class="text-[10px] px-1.5 py-0.5 rounded font-normal {{ $p->badge_color }} shrink-0">
-                                        {{ $p->provider_label }}
-                                    </span>
+                                    <span class="wordcraft-provider-option-name truncate">{{ $p->display_name }}</span>
+                                    <span class="pane-meta">{{ $p->provider_label }}</span>
                                 </li>
                             @empty
                                 <li class="p-3 text-center text-gray-400 text-xs">Belum ada provider aktif</li>
@@ -2518,40 +2299,40 @@
 
                         <!-- Empty search result state -->
                         <div id="wordcraft-provider-empty-result" class="hidden p-3 text-center text-xs text-gray-400 dark:text-gray-500">
-                            Provider tidak ditemukan
+                            Penyedia tidak ditemukan
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Action Chips Bar -->
-            <div class="p-3 border-b border-gray-100 dark:border-gray-800">
-                <div class="text-[11px] font-semibold text-gray-500 mb-2">PILIH AKSI KREATIF:</div>
-                <div class="grid grid-cols-2 gap-1.5 text-xs">
-                    <button data-wordcraft-action="continue" class="px-2.5 py-1.5 rounded border border-gray-200 dark:border-gray-700 bg-indigo-600 text-white font-medium text-left truncate flex items-center gap-1.5 transition">
-                        <span><i class="fa-solid fa-bolt mr-1"></i></span> Lanjutkan
+            <div class="pane-section">
+                <div class="pane-label" id="writing-actions">Bantuan menulis</div>
+                <div class="grid grid-cols-2 gap-1" role="group" aria-labelledby="writing-actions">
+                    <button data-wordcraft-action="continue">
+                        <span><i class="fa-solid fa-bolt"></i></span> Lanjutkan
                     </button>
-                    <button data-wordcraft-action="elaborate" class="px-2.5 py-1.5 rounded border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-medium text-left truncate flex items-center gap-1.5 transition">
-                        <span><i class="fa-solid fa-magnifying-glass mr-1"></i></span> Elaborasi
+                    <button data-wordcraft-action="elaborate">
+                        <span><i class="fa-solid fa-magnifying-glass"></i></span> Kembangkan
                     </button>
-                    <button data-wordcraft-action="rewrite" class="px-2.5 py-1.5 rounded border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-medium text-left truncate flex items-center gap-1.5 transition">
-                        <span><i class="fa-solid fa-pen-nib mr-1"></i></span> Parafrase
+                    <button data-wordcraft-action="rewrite">
+                        <span><i class="fa-solid fa-pen-nib"></i></span> Parafrase
                     </button>
-                    <button data-wordcraft-action="grammar" class="px-2.5 py-1.5 rounded border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-medium text-left truncate flex items-center gap-1.5 transition">
-                        <span><i class="fa-solid fa-screwdriver-wrench mr-1"></i></span> Ejaan PUEBI
+                    <button data-wordcraft-action="grammar">
+                        <span><i class="fa-solid fa-screwdriver-wrench"></i></span> Ejaan PUEBI
                     </button>
-                    <button data-wordcraft-action="summarize" class="px-2.5 py-1.5 rounded border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-medium text-left truncate flex items-center gap-1.5 transition">
-                        <span><i class="fa-solid fa-file-pen mr-1"></i></span> Ringkas
+                    <button data-wordcraft-action="summarize">
+                        <span><i class="fa-solid fa-file-pen"></i></span> Ringkas
                     </button>
-                    <button data-wordcraft-action="brainstorm" class="px-2.5 py-1.5 rounded border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-medium text-left truncate flex items-center gap-1.5 transition">
-                        <span><i class="fa-solid fa-lightbulb mr-1"></i></span> Ide Lanjutan
+                    <button data-wordcraft-action="brainstorm">
+                        <span><i class="fa-solid fa-lightbulb"></i></span> Cari ide
                     </button>
                 </div>
 
                 <!-- Tone / Style selector -->
-                <div class="mt-2.5 flex items-center justify-between text-xs">
-                    <label class="text-gray-500 font-medium">Gaya Nada:</label>
-                    <select id="wordcraft-style-select" class="px-2 py-1 rounded bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs outline-none">
+                <div class="mt-3 flex items-center justify-between">
+                    <label for="wordcraft-style-select">Gaya bahasa</label>
+                    <select id="wordcraft-style-select" class="pane-input">
                         <option value="formal" selected>Akademik / Formal</option>
                         <option value="creative">Kreatif / Sastra</option>
                         <option value="concise">Ringkas & Lugas</option>
@@ -2561,17 +2342,17 @@
             </div>
 
             <!-- Custom Prompt / Q&A Box -->
-            <div class="p-3 border-b border-gray-100 dark:border-gray-800 flex items-center gap-2">
+            <div class="pane-section flex gap-2">
                 <input
                     type="text"
                     id="wordcraft-custom-prompt"
-                    placeholder="Tanya dokumen atau instruksi khusus..."
-                    class="flex-1 px-3 py-1.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-xs outline-none focus:border-indigo-500 transition"
+                    aria-label="Instruksi untuk asisten AI"
+                    placeholder="Tanyakan tentang naskah"
+                    class="pane-input flex-1 min-w-0"
                 />
                 <button
                     id="wordcraft-submit-prompt"
-                    class="p-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs transition"
-                    title="Kirim Instruksi"
+                    aria-label="Kirim instruksi" title="Kirim instruksi"
                 >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
                 </button>
@@ -2581,16 +2362,13 @@
             <div id="wordcraft-loading-spinner" class="hidden p-6 text-center text-xs text-indigo-600">
                 <div class="inline-flex items-center gap-2 font-medium">
                     <svg class="animate-spin w-4 h-4 text-indigo-600" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-                    <span>Xishie Studio sedang memproses ide...</span>
+                    <span>Menyiapkan jawaban…</span>
                 </div>
             </div>
 
             <!-- Wordcraft Candidate Cards Results Container -->
-            <div id="wordcraft-results-container" class="flex-1 overflow-y-auto p-3 space-y-3">
-                <div class="text-center py-8 text-xs text-gray-400">
-                    <svg class="w-10 h-10 mx-auto mb-2 text-gray-300 dark:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                    Pilih salah satu tombol aksi di atas untuk memunculkan saran kreatif Xishie Studio.
-                </div>
+            <div id="wordcraft-results-container" class="flex-1 overflow-y-auto p-4" aria-live="polite">
+                <p class="pane-meta">Pilih teks di naskah lalu gunakan salah satu perintah, atau tulis pertanyaan di atas.</p>
             </div>
         </aside>
 
@@ -2610,30 +2388,42 @@
     <!-- ========================================================================= -->
     <!-- 5. STATUS BAR (BOTTOM)                                                    -->
     <!-- ========================================================================= -->
+    <button id="leave-focus" type="button" class="no-print" hidden>Keluar Fokus · Esc</button>
+    <nav id="review-tools" class="no-print" aria-label="Tinjau dan catat">
+        <button type="button" data-action="undo" aria-label="Urungkan"><i class="fa-solid fa-rotate-left"></i></button>
+        <button type="button" data-cmd="bold" aria-label="Tebal"><b>B</b></button>
+        <button type="button" data-cmd="italic" aria-label="Miring"><i>I</i></button>
+        <button type="button" id="review-note" aria-label="Komentar"><i class="fa-regular fa-comment"></i></button>
+        <button type="button" id="review-ai" aria-label="Asisten AI">AI</button>
+        <button type="button" id="review-save" aria-label="Simpan naskah"><i class="fa-regular fa-floppy-disk"></i></button>
+    </nav>
     <footer id="status-bar" class="h-8 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 px-2 sm:px-4 flex items-center justify-between text-xs text-gray-500 shrink-0 no-print z-20 gap-2 overflow-x-auto no-scrollbar">
         <div class="flex items-center gap-2 sm:gap-4 shrink-0 min-w-0">
             <span id="stat-pages" class="truncate font-medium text-[11px] sm:text-xs">Halaman 1 dari 1</span>
+                <button type="button" id="document-save-status" aria-live="polite" title="Klik untuk menyimpan atau mencoba lagi" class="max-w-[45vw] truncate hover:underline cursor-pointer">{{ $activeDoc ? 'Tersimpan di server' : 'Belum disimpan' }}</button>
             <button data-action="open-stats-modal" class="hover:text-indigo-600 font-semibold truncate text-[11px] sm:text-xs" title="Buka Detail Statistik Dokumen">
                 <span id="stat-words">{{ $initialStats['word_count'] }} kata</span>
             </button>
-            <span id="stat-chars" class="hidden sm:inline text-[11px] sm:text-xs">{{ $initialStats['char_count'] }} karakter</span>
-            <span id="stat-reading-time" class="hidden md:inline text-[11px] sm:text-xs">{{ $initialStats['reading_time'] }}</span>
+            <button id="office-language" title="Pemeriksaan ejaan"><i class="fa-solid fa-spell-check"></i> Bahasa Indonesia</button>
+            <button data-action="open-accessibility-modal"><i class="fa-solid fa-universal-access"></i> Aksesibilitas</button>
+            <span id="stat-chars" hidden></span><span id="stat-reading-time" hidden></span>
         </div>
 
         <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div class="hidden sm:flex items-center gap-1 pr-2 sm:pr-3 border-r border-gray-200 dark:border-gray-800">
-                <button data-layout-mode="print" class="p-1 hover:text-indigo-600" title="Tata Letak Halaman"><i class="fa-solid fa-file"></i></button>
+            <div class="status-modes flex items-center gap-1 pr-2 sm:pr-3 border-r border-gray-200 dark:border-gray-800">
+                <button data-layout-mode="print" aria-pressed="true" class="p-1 hover:text-indigo-600" title="Tata Letak Halaman"><i class="fa-solid fa-file"></i></button>
                 <button data-layout-mode="web" class="p-1 hover:text-indigo-600" title="Tampilan Aliran Web"><i class="fa-solid fa-globe"></i></button>
-                <button data-layout-mode="zen" class="p-1 hover:text-indigo-600" title="Mode Fokus (Zen)"><i class="fa-solid fa-compress"></i></button>
+                <button aria-pressed="false" data-layout-mode="zen" class="p-1 hover:text-indigo-600" title="Mode Fokus (Zen)"><i class="fa-solid fa-compress"></i> Fokus</button>
+                <button id="review-mode" type="button" aria-pressed="false" aria-controls="review-tools ribbon-bar">Tinjau &amp; Catat</button>
                 <button id="btn-status-theme-toggle" class="p-1 hover:text-indigo-600 ml-1 border-l border-gray-200 dark:border-gray-800 pl-2 cursor-pointer" title="Ganti Tema (Terang / Gelap)">
                     <span id="status-theme-icon"><i class="fa-solid fa-sun"></i></span>
                 </button>
             </div>
 
             <div class="flex items-center gap-1 sm:gap-1.5">
-                <button id="btn-zoom-out" class="p-0.5 hover:text-gray-800 dark:hover:text-gray-200 font-bold">-</button>
-                <input type="range" id="zoom-slider" min="50" max="200" value="100" step="5" class="hidden md:inline-block w-16 lg:w-20 h-1 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer" />
-                <button id="btn-zoom-in" class="p-0.5 hover:text-gray-800 dark:hover:text-gray-200 font-bold">+</button>
+                <button aria-label="Perkecil" id="btn-zoom-out" class="p-0.5 hover:text-gray-800 dark:hover:text-gray-200 font-bold">-</button>
+                <input type="range" id="zoom-slider" aria-label="Zoom" min="50" max="200" value="100" step="5" class="hidden md:inline-block w-16 lg:w-20 h-1 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer" />
+                <button aria-label="Perbesar" id="btn-zoom-in" class="p-0.5 hover:text-gray-800 dark:hover:text-gray-200 font-bold">+</button>
                 <span id="zoom-label" class="w-8 sm:w-10 text-right font-mono text-[10px] sm:text-[11px]">100%</span>
             </div>
         </div>
@@ -2661,7 +2451,7 @@
                         </p>
                     </div>
                 </div>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer">
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer">
                     <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
             </div>
@@ -2731,7 +2521,7 @@
                                                 {{ $pDoc->title }}
                                             </div>
                                             <div class="text-[10px] text-gray-400 flex items-center gap-2 mt-0.5">
-                                                <span>Diperbarui {{ $pDoc->updated_at?->diffForHumans() ?? 'baru saja' }}</span>
+                                                <span>Diperbarui {{ $pDoc->updated_at?->locale('id')->diffForHumans() ?? 'baru saja' }}</span>
                                                 <span>•</span>
                                                 <span class="font-mono">{{ substr($pDoc->uuid, 0, 8) }}...</span>
                                             </div>
@@ -2816,7 +2606,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Seluruh informasi naskah otomatis tersimpan ke dalam database program</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none cursor-pointer">
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none cursor-pointer">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
@@ -2905,7 +2695,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Pilih cara memulai naskah di Xishie Studio</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none cursor-pointer">
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none cursor-pointer">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
@@ -2965,7 +2755,7 @@
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
                     <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari &amp; Ganti Kata
                 </h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-6 space-y-4 text-xs">
                 <div>
@@ -2989,7 +2779,7 @@
         <div class="bg-white dark:bg-gray-900 rounded-xl shadow-2xl max-w-md w-full border border-gray-200 dark:border-gray-800 overflow-hidden">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white"><i class="fa-solid fa-chart-column mr-1.5 text-blue-500"></i> Statistik Dokumen</h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-6 space-y-3 text-xs">
                 <div class="flex justify-between py-1 border-b border-gray-100 dark:border-gray-800">
@@ -3032,7 +2822,7 @@
         <div class="bg-white dark:bg-gray-900 rounded-xl shadow-2xl max-w-md w-full border border-gray-200 dark:border-gray-800 overflow-hidden">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white"><i class="fa-solid fa-keyboard mr-1.5 text-indigo-500"></i> Pintasan Keyboard</h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-6 space-y-2 text-xs">
                 <div class="flex justify-between py-1 border-b border-gray-100 dark:border-gray-800">
@@ -3083,7 +2873,7 @@
         <div class="bg-white dark:bg-gray-900 rounded-xl shadow-2xl max-w-md w-full border border-gray-200 dark:border-gray-800 overflow-hidden">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white"><i class="fa-solid fa-link mr-1.5 text-blue-500"></i> Sisipkan Tautan</h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-6 space-y-4 text-xs">
                 <div>
@@ -3107,7 +2897,7 @@
         <div class="bg-white dark:bg-gray-900 rounded-xl shadow-2xl max-w-md w-full border border-gray-200 dark:border-gray-800 overflow-hidden">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white"><i class="fa-solid fa-table mr-1.5 text-emerald-500"></i> Sisipkan Tabel</h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-6 grid grid-cols-2 gap-4 text-xs">
                 <div>
@@ -3131,7 +2921,7 @@
         <div class="bg-white dark:bg-gray-900 rounded-xl shadow-2xl max-w-md w-full border border-gray-200 dark:border-gray-800 overflow-hidden">
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white"><i class="fa-solid fa-image mr-1.5 text-purple-500"></i> Sisipkan Gambar</h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-6 space-y-4 text-xs">
                 <div>
@@ -3163,7 +2953,7 @@
                     <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                     Unduh & Ekspor Dokumen
                 </h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <button data-export-format="docx" class="p-4 border border-indigo-200 dark:border-indigo-800 hover:border-indigo-500 rounded-xl flex items-start gap-3 bg-indigo-50/40 dark:bg-indigo-950/30 hover:bg-indigo-50/70 transition text-left">
@@ -3238,7 +3028,7 @@
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
                     <span><i class="fa-solid fa-file mr-1"></i></span> Sisipkan Halaman Sampul (Cover Page)
                 </h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <!-- Pilihan 1: Cover Skripsi / Akademik -->
@@ -3278,7 +3068,7 @@
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
                     <span><i class="fa-solid fa-icons mr-1"></i></span> Palet Simbol &amp; Karakter Khusus
                 </h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-6 space-y-4 text-xs">
                 <div>
@@ -3315,6 +3105,23 @@
     </div>
 
     <!-- Modal 11: Sitasi & Daftar Pustaka (Microsoft Word References Standard) -->
+    <aside id="citation-audit" hidden aria-label="Audit sitasi" class="no-print">
+        <div class="audit-heading"><h2>Audit sitasi</h2><button type="button" id="audit-close">Tutup</button></div>
+        <p id="audit-summary" aria-live="polite"></p>
+        <label for="audit-provider">Model pemeriksa</label>
+        <select id="audit-provider"></select>
+        <p>AI menerima klaim dan bagian teks sumber. Setiap pemeriksaan bisa memakai beberapa permintaan sesuai tarif penyedia.</p>
+        <button type="button" id="audit-run">Periksa semua</button>
+        <button type="button" id="audit-stop" hidden>Hentikan</button>
+        <p id="audit-progress" role="status"></p>
+        <ol id="audit-list"></ol>
+        <details id="audit-preflight">
+            <summary>Pemeriksaan awal kemiripan</summary>
+            <p id="audit-checks"></p>
+            <p>Hitungan lokal ini tidak memeriksa basis data Turnitin atau menghasilkan skor. Ikuti aturan kampus saat mengatur pengecualian kutipan langsung dan daftar pustaka.</p>
+        </details>
+    </aside>
+
     <aside id="citation-preview" hidden aria-live="polite" aria-label="Kutipan pendukung"
         class="no-print fixed right-4 bottom-14 z-40 w-96 max-w-[calc(100vw-2rem)] max-h-[35vh] overflow-auto rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-900 shadow-lg dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100">
         <div class="flex items-start justify-between gap-3">
@@ -3322,22 +3129,25 @@
             <button type="button" class="text-xs text-indigo-700 dark:text-indigo-300">Tutup</button>
         </div>
         <blockquote class="mt-2 leading-relaxed break-words"><mark class="bg-amber-200 text-amber-950"></mark></blockquote>
+        <div id="citation-byline" class="text-xs"></div>
         <small id="citation-assessment" class="text-gray-600 dark:text-gray-300"></small>
         <p class="mt-1 text-xs">Kutipan asli belum dicantumkan untuk sitasi ini.</p>
+        <a id="citation-open" class="text-link" target="_blank" rel="noopener noreferrer" hidden>Buka sumber</a>
+        <button id="citation-manage" type="button">Kelola sumber</button>
     </aside>
 
-    <div id="modal-citation" class="editor-modal hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-50 items-center justify-center p-4">
+    <div id="modal-citation" role="dialog" aria-modal="true" aria-label="Kelola sumber dan sitasi" class="editor-modal hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-50 items-center justify-center p-4">
         <div class="bg-white dark:bg-gray-900 rounded-xl shadow-2xl max-w-2xl w-full border border-gray-200 dark:border-gray-800 overflow-hidden flex flex-col max-h-[90vh]">
             <!-- Modal Header -->
             <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gradient-to-r from-indigo-50/70 to-purple-50/70 dark:from-gray-900 dark:to-gray-800">
                 <div class="flex items-center gap-2.5">
                     <span class="p-1.5 rounded-lg bg-indigo-600 text-white text-sm"><i class="fa-solid fa-book-bookmark"></i></span>
                     <div>
-                        <h3 class="font-bold text-sm text-gray-900 dark:text-white">Sitasi & Pengelola Daftar Pustaka (Word Standard)</h3>
-                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Mesin pencari literatur ilmiah, kelola sumber referensi, & format daftar pustaka otomatis</p>
+                        <h3 class="font-bold text-sm text-gray-900 dark:text-white">Kelola sumber dan sitasi</h3>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Pilih sumber dan tautkan kutipan ke klaim di naskah.</p>
                     </div>
                 </div>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <!-- Tab Navigation (Word References Tabs) -->
@@ -3376,9 +3186,16 @@
                             <input type="file" accept=".pdf,application/pdf" id="citation-pdf" class="mt-1 block w-full file:rounded-md file:bg-gray-100 file:text-gray-900 file:p-2 file:mr-2">
                         </label>
                     </div>
-                    <p class="my-2 leading-relaxed text-gray-600 dark:text-gray-300">Pilih Cari bukti dengan AI pada sumber yang diinginkan. Klaim dan teks sumber dikirim ke provider pilihan. Jika dipilih, PDF menggantikan tautan dan disimpan di browser saat sitasi disisipkan. <a href="{{ route('panel.ai-studio.connections') }}" target="_blank" rel="noopener" class="underline">Kelola koneksi AI Studio</a></p>
+                    <section id="pdf-picker" hidden aria-label="Pilih paragraf PDF">
+                        <label><input id="pdf-sync" type="checkbox" @checked(\App\Services\AiUsageMode::current() === 'provider')> Simpan PDF di server agar bisa dibuka bersama naskah di perangkat lain</label>
+                        <p id="pdf-storage-note"></p>
+                        <p id="pdf-picker-status" role="status"></p>
+                        <input id="pdf-query" type="search" aria-label="Cari paragraf dalam PDF" placeholder="Cari kata atau kalimat dalam PDF">
+                        <div id="pdf-hits"></div>
+                    </section>
+                    <p class="my-2 leading-relaxed text-gray-600 dark:text-gray-300">Pilih paragraf PDF secara manual atau gunakan Cari bukti dengan AI. Hanya pencarian AI yang mengirim klaim dan teks sumber ke penyedia model. <a href="{{ route('panel.ai-studio.connections') }}" target="_blank" rel="noopener" class="underline">Kelola koneksi AI Studio</a></p>
                     <div class="flex items-center justify-between gap-2" aria-live="polite">
-                        <span id="citation-ai-status" class="font-semibold break-words"></span>
+                        <span id="citation-ai-status" role="status" class="font-semibold break-words"></span>
                         <button type="button" id="citation-ai-cancel" hidden class="text-indigo-600 dark:text-indigo-300">Batalkan</button>
                     </div>
                     <div id="citation-ai-result" hidden class="my-3 space-y-2 leading-relaxed">
@@ -3400,7 +3217,7 @@
                                 class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 dark:bg-gray-800 dark:border-gray-700">
                         </label>
                     </div>
-                    <p class="mt-2 text-gray-600 dark:text-gray-300">Ctrl + klik membuka sumber. Ctrl + Shift + klik pada klaim atau sitasi membuka bagian yang dirujuk. Untuk PDF, gunakan tautan langsung ke berkas.</p>
+                    <p class="mt-2 text-gray-600 dark:text-gray-300">Ctrl + klik membuka sumber. Ctrl + Shift + klik pada klaim atau sitasi membuka bagian yang dirujuk. PDF terlampir diprioritaskan. DOI atau URL boleh dikosongkan.</p>
                 </details>
                 <!-- Tab 1: Mesin Pencari Online -->
                 <div id="citation-tab-search" class="citation-tab-content space-y-3.5">
@@ -3519,14 +3336,13 @@
 
                 <!-- Tab 3: Kelola Sumber (Manage Sources) -->
                 <div id="citation-tab-manage" class="citation-tab-content hidden space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="relative flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="relative flex-1 min-w-40">
                             <input type="text" id="manage-source-filter" placeholder="Cari dalam daftar sumber naskah..." class="w-full px-3 py-1.5 pl-8 border border-gray-300 dark:border-gray-700 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-xs outline-none focus:border-indigo-500" />
                             <span class="absolute left-2.5 top-2 text-gray-400"><i class="fa-solid fa-magnifying-glass text-xs"></i></span>
                         </div>
-                        <button type="button" id="btn-add-sample-sources" class="px-2.5 py-1.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded font-semibold text-[11px] hover:bg-indigo-100 transition cursor-pointer border border-indigo-200 dark:border-indigo-800">
-                            + Sampel Sumber Ilmiah
-                        </button>
+                        <button type="button" id="btn-import-ris" class="px-2.5 py-1.5 rounded border border-gray-300 dark:border-gray-700 text-xs hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer">Impor RIS</button>
+                        <input type="file" id="source-ris-file" accept=".ris" hidden>
                         <button type="button" id="btn-clear-all-sources" class="px-2.5 py-1.5 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 rounded font-medium text-[11px] hover:bg-red-100 transition cursor-pointer border border-red-200 dark:border-red-900">
                             Kosongkan
                         </button>
@@ -3594,7 +3410,7 @@
                     <span class="p-1 rounded bg-indigo-600 text-white"><i class="fa-solid fa-clipboard text-xs"></i></span>
                     <span>Pengaturan Header & Footer Dokumen</span>
                 </h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-6 space-y-4 text-xs">
                 <div>
@@ -3619,6 +3435,7 @@
                             <option value="hal">Hal. X</option>
                             <option value="dash">- X -</option>
                             <option value="roman">i, ii, iii (Romawi Kecil)</option>
+                                <option value="academic">Romawi awal, angka 1 mulai BAB I (DOCX)</option>
                         </select>
                     </div>
                     <div>
@@ -3665,7 +3482,7 @@
                     <span class="p-1 rounded bg-indigo-600 text-white font-serif font-bold text-xs">∑</span>
                     <span id="latex-modal-title">Rumus & Persamaan Matematika (LaTeX)</span>
                 </h3>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <div class="p-5 space-y-4 text-xs">
@@ -3740,7 +3557,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Pilih skema warna antarmuka editor dan kontras lembar dokumen</p>
                     </div>
                 </div>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 text-lg cursor-pointer">&times;</button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 text-lg cursor-pointer">&times;</button>
             </div>
 
             <div class="p-5 space-y-5 text-xs">
@@ -3860,7 +3677,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Atur hierarki level heading, karakter tab leader, dan gaya tipografi daftar isi</p>
                     </div>
                 </div>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <div class="p-5 overflow-y-auto space-y-4 text-xs flex-1">
@@ -3949,7 +3766,7 @@
                     <span class="p-1 rounded bg-emerald-600 text-white text-xs"><i class="fa-solid fa-arrows-rotate"></i></span>
                     <h3 class="font-bold text-sm text-gray-900 dark:text-white">Perbarui Daftar Isi (Update Table of Contents)</h3>
                 </div>
-                <button data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1"><i class="fa-solid fa-xmark"></i></button>
+                <button data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-5 space-y-3.5 text-xs">
                 <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
@@ -4001,7 +3818,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Atur margin, ukuran kertas, orientasi, dan tata letak standar Microsoft Word</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <!-- Tabs Navigation -->
@@ -4352,7 +4169,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Atur perataan, indentasi baris pertama / gantung, jarak baris, dan spasi sebelum / sesudah</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <!-- Tabs Navigation -->
@@ -4597,7 +4414,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Atur perhentian tab, perataan, dan karakter pemandu standar Word</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <!-- Body -->
@@ -4696,7 +4513,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Sisipkan tanda teks transparan di latar belakang naskah</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <!-- Body -->
@@ -4788,7 +4605,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Atur garis bingkai sekeliling lembar halaman dokumen Word</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <!-- Body -->
@@ -4890,7 +4707,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Atur penomoran baris naskah akademik & jurnal</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <!-- Body -->
@@ -4945,7 +4762,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Buat huruf kapital besar di awal paragraf naskah</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <!-- Body -->
@@ -5021,7 +4838,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Urutkan paragraf atau daftar secara alfabetis</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <!-- Body -->
@@ -5070,7 +4887,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Legal blackline diff semantik tingkat kata antara naskah asli dan naskah saat ini</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-4 space-y-3.5 text-xs overflow-y-auto">
                 <div>
@@ -5107,7 +4924,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Standar WCAG 2.2 AA & Microsoft Word Accessibility Checker</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-4 space-y-3.5 text-xs overflow-y-auto">
                 <div class="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
@@ -5140,11 +4957,11 @@
                 <div class="flex items-center gap-2">
                     <span class="p-1 rounded bg-indigo-600 text-white text-xs font-bold"><i class="fa-solid fa-envelope"></i></span>
                     <div>
-                        <h3 class="font-bold text-sm text-gray-900 dark:text-white">Surat Masal (Mail Merge Studio)</h3>
+                        <h3 class="font-bold text-sm text-gray-900 dark:text-white">Surat Massal (Mail Merge Studio)</h3>
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Cetak surat, amplop, dan label dari daftar penerima berkas CSV</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-4 space-y-3.5 text-xs overflow-y-auto">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -5198,18 +5015,24 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Snapshot versi tidak terhapus dan pemulihan non-destruktif</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-4 space-y-3.5 text-xs overflow-y-auto">
                 <div class="p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 space-y-2">
-                    <label class="block font-medium text-gray-700 dark:text-gray-300">Catatan Perubahan Snapshot Baru:</label>
+                    <label for="version-snapshot-note" class="block font-medium">Nama versi bimbingan</label>
                     <div class="flex gap-2">
-                        <input type="text" id="version-snapshot-note" placeholder="Misal: Selesai Bab II Metode Penelitian..." class="flex-1 px-3 py-1.5 border border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-900 outline-none" />
+                        <input type="text" id="version-snapshot-note" maxlength="255" placeholder="Revisi Pembimbing 1, 25 Des" class="min-w-0 flex-1 px-3 py-1.5 border border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-900 outline-none" />
                         <button type="button" id="btn-create-version-snapshot" class="px-3 py-1.5 font-bold rounded bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs shrink-0">Simpan Versi</button>
                     </div>
                 </div>
                 <div class="space-y-2">
-                    <div class="font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider text-[11px]">Daftar Snapshot Versi Server:</div>
+                    <section id="version-compare" hidden>
+                        <label>Sebelum<select id="version-before"></select></label>
+                        <label>Sesudah<select id="version-after"></select></label>
+                        <button type="button" id="version-diff">Bandingkan versi</button>
+                        <div id="version-output" role="status"></div>
+                    </section>
+                    <div class="font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider text-[11px]">Riwayat tersimpan</div>
                     <div id="version-history-list" class="space-y-2 max-h-60 overflow-y-auto">
                         <!-- Populated dynamically -->
                     </div>
@@ -5234,7 +5057,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">Pembatasan mode penyuntingan dengan enkripsi kata sandi</p>
                     </div>
                 </div>
-                <button type="button" data-close-modal class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" data-close-modal aria-label="Tutup dialog" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-md text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-4 space-y-4 text-xs">
                 <!-- Apply Protection -->
@@ -5271,7 +5094,7 @@
     </div>
 
     <!-- Floating Theme Switcher Widget -->
-    <div id="floating-theme-widget" class="hidden xl:flex fixed bottom-12 right-6 z-40 no-print items-center gap-1 p-1 rounded-full bg-white/95 dark:bg-gray-900/95 border border-gray-300 dark:border-gray-700 shadow-xl backdrop-blur-md transition-all">
+    <div id="floating-theme-widget" class="hidden fixed bottom-12 right-6 z-40 no-print items-center gap-1 p-1 rounded-full bg-white/95 dark:bg-gray-900/95 border border-gray-300 dark:border-gray-700 shadow-xl backdrop-blur-md transition-all">
         <button id="floating-theme-toggle" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-amber-500 dark:text-indigo-400 transition cursor-pointer" title="Beralih Cepat Tema Terang / Gelap">
             <span id="floating-theme-icon" class="text-base leading-none"><i class="fa-solid fa-sun"></i></span>
         </button>
@@ -5283,5 +5106,10 @@
     <!-- Toast Notifications Container -->
     <div id="toast-container" class="fixed bottom-24 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
+<dialog class="m-auto max-w-md rounded-lg p-5 bg-white dark:bg-gray-900 dark:text-gray-100 backdrop:bg-black/30">
+        <h2 class="font-bold">Hasil pemeriksaan PUEBI</h2>
+        <p id="puebi-result" aria-live="polite" class="my-4 whitespace-pre-line"></p>
+        <form method="dialog"><button class="rounded px-3 py-2 bg-indigo-700 text-white">Tutup</button></form>
+    </dialog>
 </body>
 </html>

@@ -30,7 +30,7 @@ class PanelDashboardFeatureTest extends TestCase
         $response->assertSee('Sahabat', false);
         $response->assertSee('Penelitian', false);
         $response->assertSee('Panel Riset', false);
-        $response->assertSee('Selamat Datang di Panel Sahabat Penelitian', false);
+        $response->assertSee('Ruang kerja', false);
     }
 
     /**
@@ -72,18 +72,12 @@ class PanelDashboardFeatureTest extends TestCase
         $response->assertSee('localStorage', false);
     }
 
-    /**
-     * Test panel uses primary blue color palette and non-colliding responsive structure.
-     */
-    public function test_panel_uses_blue_theme_palette_and_non_colliding_grid(): void
+    public function test_panel_uses_a_shared_layout_without_sidebar_badges(): void
     {
         $response = $this->get('/panel/dashboard');
-        $response->assertStatus(200);
-
-        // Blue accent classes
-        $response->assertSee('bg-blue-600', false);
-        $response->assertSee('text-blue-600', false);
-        $response->assertSee('border-blue-', false);
+        $response->assertOk();
+        $response->assertDontSee('sidebar-badge', false);
+        $response->assertSee('desk-columns', false);
 
         // Responsive non-colliding layout
         $response->assertSee('overflow-hidden', false);
@@ -108,10 +102,10 @@ class PanelDashboardFeatureTest extends TestCase
         $response = $this->get('/panel/dashboard');
         $response->assertStatus(200);
 
-        $response->assertSee('Total Naskah', false);
-        $response->assertSee('Snapshot Versi', false);
-        $response->assertSee('Proteksi Dokumen', false);
-        $response->assertSee('Integritas Format', false);
+        $response->assertSee('Total naskah', false);
+        $response->assertSee('Versi tersimpan', false);
+        $response->assertSee('Naskah terproteksi', false);
+        $response->assertSee('Lanjutkan menulis', false);
         $response->assertSee('Riset Bioinformatika Terapan 2026', false);
     }
 
@@ -159,7 +153,7 @@ class PanelDashboardFeatureTest extends TestCase
 
         // Audit Trail card must NOT have duplicate document pagination links
         $html = $response->getContent();
-        $auditSectionStart = strpos($html, 'Aktivitas Riset Terkini');
+        $auditSectionStart = strpos($html, 'Aktivitas penyuntingan');
         $this->assertNotFalse($auditSectionStart);
         $auditSection = substr($html, $auditSectionStart);
 
@@ -176,8 +170,8 @@ class PanelDashboardFeatureTest extends TestCase
         $response->assertStatus(200);
 
         // Grid columns have min-w-0 to prevent flex/grid blowout
-        $response->assertSee('lg:col-span-8 space-y-6 min-w-0', false);
-        $response->assertSee('lg:col-span-4 space-y-6 min-w-0', false);
+        $response->assertSee('desk-columns', false);
+        $response->assertSee('desk-notes', false);
 
         // Modal has max-h-[90vh] and overflow-y-auto for small/landscape devices
         $response->assertSee('max-h-[90vh] overflow-y-auto', false);

@@ -385,7 +385,6 @@ test('white-box: extractDocxText extracts explicit page breaks and line breaks f
 
     $reflector = new \ReflectionClass($this->service);
     $method = $reflector->getMethod('extractDocxText');
-    $method->setAccessible(true);
     $html = $method->invoke($this->service, 'storage/test.docx');
 
     expect($html)->toContain('data-page-break="true"')
@@ -399,7 +398,6 @@ test('white-box: extractDocxText extracts real docx tables preserving table, tr,
 
     $reflector = new \ReflectionClass($this->service);
     $method = $reflector->getMethod('extractDocxText');
-    $method->setAccessible(true);
     $html = $method->invoke($this->service, $tableDocx);
 
     expect($html)->toContain('<table')
@@ -420,7 +418,6 @@ test('white-box: extractDocxText extracts real docx underlines and strikethrough
 
     $reflector = new \ReflectionClass($this->service);
     $method = $reflector->getMethod('extractDocxText');
-    $method->setAccessible(true);
 
     $uHtml = $method->invoke($this->service, $underlineDocx);
     expect($uHtml)->toContain('<u>')
@@ -438,7 +435,6 @@ test('white-box: extractDocxText extracts real docx lists preserving ul and li s
 
     $reflector = new \ReflectionClass($this->service);
     $method = $reflector->getMethod('extractDocxText');
-    $method->setAccessible(true);
 
     $html = $method->invoke($this->service, $listDocx);
     expect($html)->toContain('<ul')
@@ -451,7 +447,6 @@ test('white-box: extractDocxText extracts real docx images as base64 data URIs',
 
     $reflector = new \ReflectionClass($this->service);
     $method = $reflector->getMethod('extractDocxText');
-    $method->setAccessible(true);
 
     $html = $method->invoke($this->service, $picDocx);
     expect($html)->toContain('<img src="data:image/png;base64,')

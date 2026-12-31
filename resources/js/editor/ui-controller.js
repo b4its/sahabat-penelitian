@@ -4,6 +4,7 @@
  * Interactive Table & Image Toolbars, Zoom, Rulers, Modals, Drag-and-Drop, and Keyboard Shortcuts.
  */
 
+import { drawRulers } from './workspace.js';
 import { PAPER_DIMENSIONS, MARGIN_PRESETS } from './document-engine.js';
 import { ReviewComments } from './review-comments.js';
 import { WordToolsSuite } from './word-tools-suite.js';
@@ -17,9 +18,8 @@ export class UiController {
 
         this.currentZoom = 100;
         this.layoutMode = 'print'; // 'print' | 'web' | 'zen'
-        const isWideScreen = typeof window !== 'undefined' && (window.innerWidth >= 1536 || window.innerWidth === undefined);
         this.isRulerVisible = true;
-        this.isOutlineVisible = isWideScreen;
+        this.isOutlineVisible = false;
         this.isWordcraftVisible = false;
         this.findMatches = [];
         this.currentMatchIndex = -1;
@@ -176,8 +176,11 @@ export class UiController {
         tabBtns.forEach(btn => {
             btn.addEventListener('click', () => {
                 const targetTab = btn.getAttribute('data-ribbon-tab');
+                document.getElementById('ribbon-bar').classList.remove('collapsed');
+                document.getElementById('ribbon-section').value = targetTab;
 
                 tabBtns.forEach(b => {
+                    b.setAttribute('aria-pressed', String(b === btn));
                     b.classList.remove('active', 'border-indigo-600', 'text-indigo-600', 'dark:border-indigo-400', 'dark:text-indigo-400', 'font-semibold');
                     b.classList.add('border-transparent', 'text-gray-600', 'dark:text-gray-400');
                 });
@@ -194,6 +197,7 @@ export class UiController {
                     }
                 });
 
+                btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                 if (targetTab === 'ai') {
                     this.toggleWordcraftSidebar(true);
                 }
@@ -214,6 +218,7 @@ export class UiController {
         document.querySelectorAll('[data-cmd]').forEach(b => {
             b.addEventListener('click', () => {
                 const cmd = b.getAttribute('data-cmd');
+                if (cmd === 'insertChecklist') return;
                 const val = b.getAttribute('data-val') || null;
                 this.engine.execute(cmd, val);
             });
@@ -322,8 +327,9 @@ export class UiController {
                 this.isRulerVisible = !this.isRulerVisible;
                 const ruler = document.getElementById('ruler-bar');
                 const vRuler = document.getElementById('vertical-ruler');
-                if (ruler) ruler.classList.toggle('hidden', !this.isRulerVisible);
-                if (vRuler) vRuler.classList.toggle('hidden', !this.isRulerVisible);
+                if (ruler) ruler.hidden = !this.isRulerVisible;
+                if (vRuler) vRuler.hidden = !this.isRulerVisible;
+                toggleRulerBtn.querySelector('input').checked = this.isRulerVisible;
             });
         }
 
@@ -362,12 +368,7 @@ export class UiController {
             savedTheme = localStorage.getItem('velscribe_theme');
         } catch (e) {}
 
-        if (!savedTheme) {
-            savedTheme = document.documentElement.classList.contains('dark') ? 'dark' :
-                (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        }
-
-        this.applyTheme(savedTheme, false);
+        this.applyTheme(savedTheme || 'light', false);
 
         // Header toggle button
         if (themeToggleBtn) {
@@ -463,6 +464,7 @@ export class UiController {
     }
 
     setDarkSheetMode(isDark) {
+        if (isDark && document.body.classList.contains('dim-paper')) document.getElementById('dim-paper').click();
         const sheets = document.querySelectorAll('.document-page-sheet');
         sheets.forEach(sheet => {
             sheet.classList.toggle('canvas-dark-sheet', isDark);
@@ -645,6 +647,7 @@ export class UiController {
         }
 
         sidebar.classList.toggle('hidden', !this.isOutlineVisible);
+        sidebar.classList.toggle('flex', this.isOutlineVisible);
         if (backdrop) {
             const isNarrow = typeof window !== 'undefined' && window.innerWidth < 1536;
             backdrop.classList.toggle('hidden', !this.isOutlineVisible || !isNarrow);
@@ -846,15 +849,7 @@ export class UiController {
             const outlineList = document.getElementById('outline-headings-list');
             if (!outlineList) return;
 
-            const items = outlineList.querySelectorAll('li');
-            items.forEach(item => {
-                const text = item.textContent.toLowerCase();
-                if (!query || text.includes(query)) {
-                    item.classList.remove('hidden');
-                } else {
-                    item.classList.add('hidden');
-                }
-            });
+            this.engine.updateOutline();
         });
     }
 
@@ -913,6 +908,7 @@ export class UiController {
         const switchTab = (tabKey) => {
             tabButtons.forEach(btn => {
                 const target = btn.getAttribute('data-citation-nav');
+                btn.setAttribute('aria-pressed', String(target === tabKey));
                 if (target === tabKey) {
                     btn.className = 'citation-tab-btn py-2.5 px-3 border-b-2 border-indigo-600 text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1.5 cursor-pointer';
                 } else {
@@ -961,8 +957,7 @@ export class UiController {
             document.querySelectorAll('[data-action="' + action + '"]').forEach(button => {
                 button.addEventListener('mousedown', event => event.preventDefault());
                 button.addEventListener('click', () => {
-                    const selection = window.getSelection();
-                    citationRange = this.engine.isEditorFocused() ? selection.getRangeAt(0).cloneRange() : null;
+                    citationRange = this.engine.rememberRange();
                     const claim = citationRange?.toString().trim();
                     selectionLabel.textContent = claim || 'Blok teks klaim di naskah sebelum membuka dialog ini untuk menautkannya.';
                     evidence.open = Boolean(claim);
@@ -975,7 +970,7 @@ export class UiController {
             });
         }
 
-        const insertSource = (source, verified = null) => {
+        const insertSource = async (source, verified = null) => {
             const problem = validateClaim(citationRange, this.engine);
             if (problem) {
                 this.showToast(problem, 'warning');
@@ -1000,14 +995,24 @@ export class UiController {
                 this.showToast('Masukkan URL HTTP atau HTTPS untuk teks lengkap.', 'warning');
                 return;
             }
-            if ((quote.value.trim() || page.value) && !link && !sourceUrl(source.url) && !sourceUrl(source.doi)) {
+            const file = modal.querySelector('#citation-pdf').files[0];
+            if (!file && (citationRange?.toString().trim() || quote.value.trim() || page.value) && !link && !sourceUrl(source.url) && !sourceUrl(source.doi)) {
                 evidence.open = true;
                 url.focus();
-                this.showToast('Tambahkan DOI atau tautan sumber untuk membuka kutipan.', 'warning');
+                this.showToast('Tambahkan PDF, DOI atau tautan sumber untuk membuka kutipan.', 'warning');
                 return;
             }
-            this.engine.insertInTextCitation(source, citationRange, {
-                quote: quote.value.trim(), page: page.value, url: link
+            const range = citationRange;
+            const claim = range?.toString();
+            const manual = { quote: quote.value.trim(), page: page.value, url: link };
+            const pdfId = file ? await verification.savePdf() : '';
+            if (pdfId === null || range !== citationRange || modal.classList.contains('hidden')) return;
+            if (claim !== range?.toString() || validateClaim(range, this.engine)) {
+                this.showToast('Klaim berubah. Pilih ulang sebelum menyisipkan sitasi.', 'warning');
+                return;
+            }
+            this.engine.insertInTextCitation(source, range, {
+                ...manual, pdfId
             });
             this.closeModal(modal);
             updateSourceCountUI();
@@ -1024,9 +1029,21 @@ export class UiController {
             button.before(verify);
         };
 
+        const confirmBibliography = () => {
+            const ids = new Set([...document.querySelectorAll('.page-sheet-body .citation-mark')].map(mark => mark.dataset.sourceId));
+            const cited = this.engine.getSources().filter(source => ids.has(source.id));
+            if (!cited.length) {
+                this.showToast('Sisipkan sitasi ke naskah terlebih dahulu.', 'warning');
+                return false;
+            }
+            return cited.every(src => sourceUrl(src.doi) || sourceUrl(src.url)) ||
+                confirm('Ada sumber tanpa DOI atau tautan yang belum terverifikasi. Tetap buat daftar pustaka?');
+        };
+
         document.querySelectorAll('[data-action="insert-bibliography-quick"]').forEach(b => {
             b.addEventListener('click', () => {
                 const style = (ribbonStyleSelect ? ribbonStyleSelect.value : null) || this.engine.citationStyle || 'apa';
+                if (!confirmBibliography()) return;
                 this.engine.insertBibliography(style);
                 this.showToast('Daftar Pustaka berhasil disisipkan sesuai standar Word!');
             });
@@ -1246,8 +1263,27 @@ export class UiController {
         /* ------------------ Tab 3: Kelola Sumber (Manage Sources) ------------------ */
         const sourceManagerContainer = document.getElementById('source-manager-items');
         const manageSearchFilter = document.getElementById('manage-source-filter');
-        const btnAddSampleSources = document.getElementById('btn-add-sample-sources');
         const btnClearAllSources = document.getElementById('btn-clear-all-sources');
+
+        const risFile = document.getElementById('source-ris-file');
+        document.getElementById('btn-import-ris')?.addEventListener('click', () => risFile.click());
+        risFile?.addEventListener('change', async () => {
+            if (!risFile.files.length) return;
+            const text = await risFile.files[0].text();
+            risFile.value = '';
+            let count = 0;
+            for (const record of text.split(/^ER  -/m)) {
+                const values = tag => [...record.matchAll(new RegExp('^' + tag + '  - (.+)$', 'gm'))].map(m => m[1].trim());
+                const title = values('TI')[0] || values('T1')[0];
+                const author = values('AU').join(' & ');
+                if (!title || !author) continue;
+                this.engine.addSource({ title, author, year: values('PY')[0]?.slice(0, 4) || 'n.d.',
+                    doi: values('DO')[0], url: values('UR')[0], journal: values('JO')[0] });
+                count++;
+            }
+            this.showToast(count ? count + ' referensi RIS diproses.' : 'Tidak ditemukan judul dan penulis dalam berkas RIS.');
+            if (count) renderManageSources();
+        });
 
         const renderManageSources = () => {
             if (!sourceManagerContainer) return;
@@ -1264,7 +1300,7 @@ export class UiController {
             if (sources.length === 0) {
                 sourceManagerContainer.innerHTML = `<div class="p-6 text-center text-gray-500 dark:text-gray-400">
                     <p class="font-semibold text-xs">Belum ada sumber referensi ${filterText ? 'yang cocok dengan filter' : 'terdaftar'}.</p>
-                    <p class="text-[11px] mt-1">Gunakan tab Mesin Pencari atau klik "+ Sampel Sumber Ilmiah" untuk mencoba.</p>
+                    <p class="text-[11px] mt-1">Cari literatur atau tambahkan sumber secara manual.</p>
                 </div>`;
                 return;
             }
@@ -1275,7 +1311,8 @@ export class UiController {
                 card.className = 'p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/50 flex items-center justify-between gap-3 text-xs';
 
                 const author = this.engine.escapeHtml(src.author || 'Anonim');
-                const title = this.engine.escapeHtml(src.title || 'Tanpa Judul');
+                const title = this.engine.escapeHtml(src.title || 'Tanpa Judul') +
+                    (sourceUrl(src.doi) || sourceUrl(src.url) ? '' : ' (belum terverifikasi)');
                 const year = this.engine.escapeHtml(String(src.year || ''));
                 const venue = this.engine.escapeHtml(src.journal || src.publisher || '');
                 const type = (src.type || 'journal').toUpperCase();
@@ -1315,15 +1352,6 @@ export class UiController {
 
         if (manageSearchFilter) {
             manageSearchFilter.addEventListener('input', renderManageSources);
-        }
-
-        if (btnAddSampleSources) {
-            btnAddSampleSources.addEventListener('click', () => {
-                for (const sample of this.engine.sampleSources()) this.engine.addSource(sample);
-                this.engine.saveSources();
-                renderManageSources();
-                this.showToast('Sampel sumber referensi ilmiah berhasil dimuat!');
-            });
         }
 
         if (btnClearAllSources) {
@@ -1378,6 +1406,7 @@ export class UiController {
             btnInsertBiblioBlock.addEventListener('click', () => {
                 const style = (modalStyleSelect ? modalStyleSelect.value : null) || this.engine.citationStyle || 'apa';
                 const heading = (modalHeadingInput ? modalHeadingInput.value : 'DAFTAR PUSTAKA') || 'DAFTAR PUSTAKA';
+                if (!confirmBibliography()) return;
                 this.engine.insertBibliography(style, heading);
                 this.closeModal(modal);
                 this.showToast('Daftar Pustaka lengkap berhasil disisipkan ke dokumen!');
@@ -1604,7 +1633,12 @@ export class UiController {
             tableToolbar.querySelector('[data-table-action="del-row"]')?.addEventListener('click', () => this.engine.deleteRow());
             tableToolbar.querySelector('[data-table-action="add-col"]')?.addEventListener('click', () => this.engine.addColumn());
             tableToolbar.querySelector('[data-table-action="del-col"]')?.addEventListener('click', () => this.engine.deleteColumn());
-            tableToolbar.querySelector('[data-table-action="del-table"]')?.addEventListener('click', () => this.engine.deleteTable());
+            tableToolbar.querySelector('[data-table-action="del-table"]')?.addEventListener('click', () => {
+                if (confirm('Hapus tabel beserta seluruh isinya?')) {
+                    this.engine.recordHistory();
+                    this.engine.deleteTable();
+                }
+            });
         }
 
         // Image toolbar actions
@@ -1639,14 +1673,20 @@ export class UiController {
 
         this.engine.onSelectionChange = (state) => {
             if (state.hasSelection && state.rect && state.text.trim().length > 0) {
+                bubble.classList.remove('hidden');
+                bubble.classList.add('flex');
                 const bubbleRect = bubble.getBoundingClientRect();
-                const top = Math.max(10, state.rect.top - bubbleRect.height - 10);
+                const above = state.rect.top - bubbleRect.height - 10;
+                const top = above >= 0 ? above : state.rect.bottom + 10;
+                if (top + bubbleRect.height > window.innerHeight) {
+                    bubble.classList.add('hidden');
+                    bubble.classList.remove('flex');
+                    return;
+                }
                 const left = Math.max(10, Math.min(window.innerWidth - bubbleRect.width - 20, state.rect.left + (state.rect.width / 2) - (bubbleRect.width / 2)));
 
                 bubble.style.top = `${top}px`;
                 bubble.style.left = `${left}px`;
-                bubble.classList.remove('hidden');
-                bubble.classList.add('flex');
             } else {
                 bubble.classList.add('hidden');
                 bubble.classList.remove('flex');
@@ -1680,8 +1720,8 @@ export class UiController {
             if (zoomLabel) zoomLabel.textContent = `${this.currentZoom}%`;
             const wrapper = document.getElementById('document-pages-wrapper') || document.getElementById('document-page-canvas');
             if (wrapper) {
-                wrapper.style.transform = `scale(${this.currentZoom / 100})`;
-                wrapper.style.transformOrigin = 'top center';
+                wrapper.style.setProperty('--page-zoom', this.currentZoom / 100);
+                wrapper.dispatchEvent(new Event('zoomchange'));
             }
         };
 
@@ -1701,19 +1741,42 @@ export class UiController {
      * ------------------------------------------------------------- */
 
     bindLayoutModeSwitchers() {
-        const ribbon = document.getElementById('ribbon-bar');
-        const topNav = document.getElementById('top-nav');
-        const ruler = document.getElementById('ruler-bar');
-        const outline = document.getElementById('outline-sidebar');
-        const wordcraft = document.getElementById('wordcraft-sidebar');
-
+        const pages = document.getElementById('document-pages-wrapper');
+        const exit = document.getElementById('leave-focus');
+        let hideExit;
+        const revealExit = () => {
+            if (this.layoutMode !== 'zen') return;
+            exit.hidden = false;
+            clearTimeout(hideExit);
+            hideExit = setTimeout(() => {
+                if (!exit.matches(':hover, :focus')) exit.hidden = true;
+            }, 2500);
+        };
+        exit.addEventListener('click', () => setMode(previousMode));
+        exit.addEventListener('pointerleave', revealExit);
+        exit.addEventListener('blur', revealExit);
+        let focusNotice;
+        let previousMode = 'print';
         const setMode = (mode) => {
+            if (mode === 'zen') {
+                if (this.layoutMode === 'zen') mode = previousMode;
+                else previousMode = this.layoutMode;
+            }
+            document.removeEventListener('pointermove', revealExit);
+            clearTimeout(hideExit);
+            exit.hidden = true;
+            if (mode === 'zen') document.addEventListener('pointermove', revealExit);
+            focusNotice?.remove();
+            focusNotice = null;
             this.layoutMode = mode;
+            pages.dataset.view = mode;
             const sheets = document.querySelectorAll('.document-page-sheet');
             const gaps = document.querySelectorAll('.page-sheet-gap');
+            sheets.forEach(sheet => sheet.classList.remove('max-w-3xl', 'max-w-4xl', 'shadow-none', 'shadow-sm'));
 
             document.querySelectorAll('[data-layout-mode]').forEach(btn => {
                 const active = btn.getAttribute('data-layout-mode') === mode;
+                btn.setAttribute('aria-pressed', String(active));
                 btn.classList.toggle('text-indigo-600', active);
                 btn.classList.toggle('font-bold', active);
             });
@@ -1724,35 +1787,19 @@ export class UiController {
                     sheet.classList.remove('w-full', 'max-w-4xl', 'shadow-none');
                 });
                 gaps.forEach(g => g.classList.remove('hidden'));
-                if (ribbon) ribbon.classList.remove('hidden');
-                if (topNav) topNav.classList.remove('hidden');
-                if (ruler) ruler.classList.toggle('hidden', !this.isRulerVisible);
-                const vRuler = document.getElementById('vertical-ruler');
-                if (vRuler) vRuler.classList.toggle('hidden', !this.isRulerVisible);
             } else if (mode === 'web') {
                 sheets.forEach(sheet => {
                     sheet.classList.remove('page-a4', 'shadow-2xl');
                     sheet.classList.add('w-full', 'max-w-4xl', 'shadow-sm');
                 });
                 gaps.forEach(g => g.classList.add('hidden'));
-                if (ribbon) ribbon.classList.remove('hidden');
-                if (topNav) topNav.classList.remove('hidden');
-                if (ruler) ruler.classList.add('hidden');
-                const vRuler = document.getElementById('vertical-ruler');
-                if (vRuler) vRuler.classList.add('hidden');
             } else if (mode === 'zen') {
                 sheets.forEach(sheet => {
                     sheet.classList.remove('page-a4', 'shadow-2xl');
                     sheet.classList.add('w-full', 'max-w-3xl', 'shadow-none');
                 });
                 gaps.forEach(g => g.classList.add('hidden'));
-                if (ribbon) ribbon.classList.add('hidden');
-                if (ruler) ruler.classList.add('hidden');
-                const vRuler = document.getElementById('vertical-ruler');
-                if (vRuler) vRuler.classList.add('hidden');
-                if (outline) outline.classList.add('hidden');
-                if (wordcraft) wordcraft.classList.add('hidden');
-                this.showToast('Mode Zen aktif. Tekan Escape untuk kembali.');
+                focusNotice = this.showToast('Mode fokus aktif. Klik Fokus lagi atau tekan Esc untuk kembali.');
             }
         };
 
@@ -1762,7 +1809,7 @@ export class UiController {
 
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && this.layoutMode === 'zen') {
-                setMode('print');
+                setMode(previousMode);
             }
         });
     }
@@ -1948,7 +1995,7 @@ export class UiController {
             btnReplaceAll.addEventListener('click', () => {
                 const query = findInput.value;
                 const replacement = replaceInput.value;
-                if (!query) return;
+                if (!query.trim()) return this.invalidField(findInput, 'Masukkan kata yang dicari.');
 
                 const content = this.engine.getContent();
                 const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
@@ -1957,6 +2004,7 @@ export class UiController {
                 if (count > 0) {
                     const updated = content.replace(regex, replacement);
                     this.engine.setContent(updated);
+                    this.engine.handleInput();
                     this.closeModal(findModal);
                     this.showToast(`Berhasil mengganti ${count} kata "${query}"!`);
                 } else {
@@ -1969,13 +2017,14 @@ export class UiController {
             btnReplaceOne.addEventListener('click', () => {
                 const query = findInput.value;
                 const replacement = replaceInput.value;
-                if (!query) return;
+                if (!query.trim()) return this.invalidField(findInput, 'Masukkan kata yang dicari.');
 
                 const content = this.engine.getContent();
                 const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
                 if (regex.test(content)) {
                     const updated = content.replace(regex, replacement);
                     this.engine.setContent(updated);
+                    this.engine.handleInput();
                     this.showToast(`Kata "${query}" pertama berhasil diganti.`);
                 } else {
                     this.showToast(`Kata "${query}" tidak ditemukan.`, 'warning');
@@ -2011,8 +2060,10 @@ export class UiController {
             btnConfirmLink.addEventListener('click', () => {
                 const url = linkUrlInput.value.trim();
                 const text = linkTextInput ? linkTextInput.value.trim() : null;
-                if (url) {
-                    this.engine.insertLink(url, text);
+                if (!/^https?:\/\//i.test(url) || !sourceUrl(url)) {
+                    return this.invalidField(linkUrlInput, 'Masukkan URL lengkap berawalan https:// atau http://.');
+                }
+                if (this.engine.insertLink(url, text)) {
                     this.closeModal(linkModal);
                     linkUrlInput.value = '';
                     if (linkTextInput) linkTextInput.value = '';
@@ -2031,8 +2082,13 @@ export class UiController {
 
         if (btnConfirmTable && tableRowsInput && tableColsInput) {
             btnConfirmTable.addEventListener('click', () => {
-                const rows = parseInt(tableRowsInput.value, 10) || 3;
-                const cols = parseInt(tableColsInput.value, 10) || 3;
+                for (const field of [tableRowsInput, tableColsInput]) {
+                    if (!field.value || !field.checkValidity() || !Number.isInteger(+field.value) || +field.value < 1) {
+                        return this.invalidField(field, 'Masukkan jumlah baris dan kolom yang valid.');
+                    }
+                }
+                const rows = +tableRowsInput.value;
+                const cols = +tableColsInput.value;
                 this.engine.insertTable(rows, cols);
                 this.closeModal(tableModal);
                 this.showToast(`Tabel ${rows}x${cols} berhasil disisipkan.`);
@@ -2060,11 +2116,11 @@ export class UiController {
                         imageFileInput.value = '';
                     };
                     reader.readAsDataURL(imageFileInput.files[0]);
-                } else if (imageUrlInput && imageUrlInput.value.trim()) {
+                } else if (imageUrlInput && /^https?:\/\//i.test(imageUrlInput.value) && sourceUrl(imageUrlInput.value)) {
                     this.engine.insertImage(imageUrlInput.value.trim(), alt);
                     this.closeModal(imageModal);
                     imageUrlInput.value = '';
-                }
+                } else this.invalidField(imageUrlInput, 'Pilih berkas gambar atau masukkan URL gambar yang valid.');
             });
         }
 
@@ -2091,15 +2147,15 @@ export class UiController {
         });
     }
 
+    invalidField(field, message) {
+        field.setCustomValidity(message);
+        field.reportValidity();
+        field.addEventListener('input', () => field.setCustomValidity(''), { once: true });
+    }
+
     populateStatsModal() {
-        const text = this.engine.editorEl.innerText || '';
-        const clean = text.trim();
-        const words = clean ? clean.split(/\s+/).filter(Boolean).length : 0;
-        const chars = clean.length;
-        const charsNoSpaces = clean.replace(/\s+/g, '').length;
-        const paragraphs = clean ? clean.split(/\n\s*\n/).filter(Boolean).length : 0;
-        const sentences = clean ? clean.split(/[.!?]+/).filter(Boolean).length : 0;
-        const readingTime = Math.max(1, Math.ceil(words / 200));
+        const { wordCount: words, charCount: chars, charsNoSpaces, paragraphCount: paragraphs,
+            sentenceCount: sentences, readingTimeMinutes: readingTime } = this.engine.updateStats();
         const speakingTime = Math.max(1, Math.ceil(words / 130));
 
         const setVal = (id, val) => {
@@ -2208,6 +2264,7 @@ export class UiController {
     }
 
     async importLocalFileToSystem(file, customTitle = null) {
+        if (this.engine.dirty && (!await this.wordToolsSuite.saveDocument() || this.engine.dirty)) return null;
         if (!file) return null;
 
         this.showToast(`Mengimpor "${file.name}" dari komputer lokal ke sistem...`);
@@ -2268,6 +2325,7 @@ export class UiController {
                             if (typeof window !== 'undefined') {
                                 window.currentDocUuid = data.document.uuid;
                                 window.currentDocVersion = data.document.current_version;
+                                this.engine.startDocument?.(data.document.model_json?.editor, data.document.updated_at);
                                 if (window.history && window.location) {
                                     try {
                                         const url = new URL(window.location.href);
@@ -2305,6 +2363,7 @@ export class UiController {
     }
 
     async createBlankServerDocument(title = 'Dokumen Baru Tanpa Judul') {
+        if (this.engine.dirty && (!await this.wordToolsSuite.saveDocument() || this.engine.dirty)) return null;
         const cleanTitle = (title || 'Dokumen Baru Tanpa Judul').trim();
         this.showToast(`Membuat naskah baru "${cleanTitle}" di sistem...`);
 
@@ -2326,7 +2385,7 @@ export class UiController {
                     headers,
                     body: JSON.stringify({
                         title: cleanTitle,
-                        content_html: `<p>Mulai menulis draf naskah ${cleanTitle} di sini...</p>`,
+                        content_html: '<p><br></p>',
                     }),
                 });
 
@@ -2347,6 +2406,9 @@ export class UiController {
                                 } catch (e) {}
                             }
                         }
+
+                        this.wordToolsSuite?.setLockState(false, 'none');
+                        this.engine.startDocument?.({ marginPreset: 'skripsi' }, data.document.updated_at);
 
                         // Show the new manuscript import banner
                         const banner = document.getElementById('new-manuscript-import-banner');
@@ -2372,6 +2434,7 @@ export class UiController {
     }
 
     async openProgramDocument(uuid, title = 'Dokumen') {
+        if (this.engine.dirty && (!await this.wordToolsSuite.saveDocument() || this.engine.dirty)) return null;
         if (!uuid) return;
         const openFileModal = document.getElementById('modal-open-file');
         if (openFileModal) {
@@ -2396,6 +2459,8 @@ export class UiController {
                         this.engine.setContent(targetContent);
                         window.currentDocUuid = data.document.uuid;
                         window.currentDocVersion = data.document.current_version;
+                        this.engine.startDocument?.(data.document.model_json?.editor, data.document.updated_at);
+                        this.wordToolsSuite?.setLockState(Boolean(data.document.restricted_mode && data.document.restricted_mode !== 'none'), data.document.restricted_mode);
                         if (typeof window !== 'undefined' && window.history && window.location) {
                             try {
                                 const url = new URL(window.location.href);
@@ -3249,6 +3314,10 @@ export class UiController {
                 // Synchronize Home ribbon alignment buttons
                 document.querySelectorAll('[data-align]').forEach(btn => {
                     const a = btn.getAttribute('data-align');
+                    if (btn.closest('#bubble-menu')) {
+                        btn.setAttribute('aria-pressed', String(a === format.alignment));
+                        return;
+                    }
                     if (a === format.alignment) {
                         btn.classList.add('bg-indigo-100', 'text-indigo-700', 'dark:bg-indigo-900/60', 'dark:text-indigo-300', 'font-bold');
                         btn.classList.remove('text-gray-700', 'dark:text-gray-300');
@@ -4130,17 +4199,7 @@ export class UiController {
             rulerContainer.style.width = `${widthCm * 10}mm`;
         }
         ruler.style.width = '100%';
-        ruler.innerHTML = '';
-        const totalCm = Math.max(1, Math.round(widthCm));
-        for (let cm = 0; cm <= totalCm; cm++) {
-            const cmTick = document.createElement('div');
-            cmTick.className = 'flex-1 border-r border-gray-300 dark:border-gray-700 h-full relative';
-            cmTick.innerHTML = `
-                <span class="absolute right-0.5 top-0.5 text-[9px] text-gray-400 font-mono select-none">${cm}</span>
-                <div class="absolute right-1/2 bottom-0 w-px h-1.5 bg-gray-200 dark:bg-gray-800"></div>
-            `;
-            ruler.appendChild(cmTick);
-        }
+        drawRulers(this.engine);
     }
 
     /* -------------------------------------------------------------
@@ -4174,5 +4233,6 @@ export class UiController {
             toast.classList.add('translate-y-2', 'opacity-0');
             setTimeout(() => toast.remove(), 300);
         }, 3800);
+        return toast;
     }
 }

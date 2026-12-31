@@ -1,7 +1,9 @@
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
+import { getDocument, GlobalWorkerOptions, TextLayer } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
+
+export { getDocument, TextLayer };
 
 export async function pdfPassages(file, signal) {
     if (file.size > 20 * 1024 * 1024) throw new Error('Ukuran PDF maksimal 20 MB.');
@@ -34,7 +36,7 @@ export async function pdfPassages(file, signal) {
             sheet.cleanup();
         }
         if (!passages.length) throw new Error('PDF tidak memiliki teks yang dapat dibaca. Gunakan PDF dengan lapisan teks atau hasil OCR.');
-        return { passages, skipped };
+        return { passages, skipped, pages: pdf.numPages };
     } finally {
         await task.destroy();
     }

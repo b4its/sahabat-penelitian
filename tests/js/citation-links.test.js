@@ -15,6 +15,8 @@ test('source fragments encode quoted text and preserve a PDF page or HTML sectio
     const article = 'https://example.org/paper#results';
     assert.equal(passageUrl(article, 'A-B,   25% & C', ''),
         article + ':~:text=A%2DB%2C%2025%25%20%26%20C');
+    assert.equal(passageUrl('https://example.org/web', 'Hasil penelitian', '12'),
+        'https://example.org/web#:~:text=Hasil%20penelitian');
     assert.equal(passageUrl('https://example.org/file.pdf#page=2', 'Data uji', '8'),
         'https://example.org/file.pdf#page=8&search=Data%20uji');
 });

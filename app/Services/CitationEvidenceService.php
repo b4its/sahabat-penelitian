@@ -34,6 +34,9 @@ class CitationEvidenceService
         try {
             $result = $this->studio->executeLiveChat($provider, $model, $messages, $provider->active_frontier_system_prompt."\n\n".$instructions);
         } catch (Throwable) {
+            if ($provider->provider === 'ollama') {
+                abort(502, 'Ollama tidak merespons. Pastikan layanan berjalan dan model '.$model.' tersedia, lalu tes koneksi di AI Studio.');
+            }
             abort(502, 'Koneksi ke AI Studio gagal. Periksa provider dan model yang dipilih.');
         }
 

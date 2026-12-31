@@ -28,8 +28,6 @@ class PanelController extends Controller
      */
     public function dashboard(): View
     {
-        // Ensure at least one starter document exists for demonstration if database is empty
-        $this->ensureSeedDocumentExists();
 
         $totalDocuments = Document::count();
         $totalVersions = DocumentVersion::count();
@@ -37,8 +35,31 @@ class PanelController extends Controller
             ->orWhereNotNull('password_hash')
             ->count();
 
-        $recentDocuments = Document::latest()->paginate(5, ['*'], 'recent_page')->withQueryString();
-        $recentAudits = AuditEvent::latest()->take(6)->get();
+        $recentDocuments = Document::latest('updated_at')->latest('id')->paginate(5, ['*'], 'recent_page')->withQueryString();
+        $latestDocument = $recentDocuments->onFirstPage()
+            ? $recentDocuments->first()
+            : Document::latest('updated_at')->latest('id')->first();
+        $sources = collect(data_get($latestDocument?->model_json, 'editor.sources', []))
+            ->pluck('title')->filter(fn ($title) => is_string($title) && trim($title) !== '')
+            ->reverse()->take(4);
+
+        $resume = null;
+        if ($latestDocument && $latestDocument->restricted_mode === 'none' && empty($latestDocument->password_hash)) {
+            $html = $latestDocument->content_html ?? '';
+            $point = data_get($latestDocument->model_json, 'editor.resume');
+            $lines = preg_split('/\R+/u', trim($this->documentService->convertToPlainText($html)));
+            $resume = [
+                'words' => is_int($point['words'] ?? null) ? $point['words'] : $this->documentService->calculateStats($html)['word_count'],
+                'chapters' => preg_match_all('/<h[1-3]\b[^>]*>\s*(?:<[^>]+>\s*)*bab\s+(?:[ivxlcdm]+|\d+)\b/iu', $html),
+                'line' => Str::limit(is_string($point['line'] ?? null) && filled($point['line']) ? $point['line'] : (string) end($lines), 180),
+            ];
+        }
+
+        $recentAudits = AuditEvent::with('document:id,title')
+            ->whereIn('event_type', [
+                'version_created', 'version_restored', 'document_imported',
+                'document_created', 'document_cloned', 'document_deleted',
+            ])->latest()->latest('id')->take(5)->get();
 
         return view('panel.dashboard', [
             'totalDocuments' => $totalDocuments,
@@ -46,6 +67,9 @@ class PanelController extends Controller
             'protectedDocuments' => $protectedDocuments,
             'recentDocuments' => $recentDocuments,
             'recentAudits' => $recentAudits,
+            'latestDocument' => $latestDocument,
+            'sources' => $sources,
+            'resume' => $resume,
         ]);
     }
 
@@ -54,7 +78,6 @@ class PanelController extends Controller
      */
     public function documents(Request $request): View
     {
-        $this->ensureSeedDocumentExists();
 
         $query = Document::query();
 
@@ -62,6 +85,7 @@ class PanelController extends Controller
             $searchTerm = trim($request->input('q'));
             $query->where('title', 'like', "%{$searchTerm}%");
         }
+        $totalCount = (clone $query)->count();
 
         if ($request->filled('status')) {
             $status = $request->input('status');
@@ -74,13 +98,13 @@ class PanelController extends Controller
             }
         }
 
-        $documents = $query->latest()->paginate(5)->withQueryString();
+        $documents = $query->latest('updated_at')->latest('id')->paginate(5)->withQueryString();
 
         return view('panel.documents', [
             'documents' => $documents,
             'searchQuery' => $request->input('q', ''),
             'currentFilter' => $request->input('status', 'all'),
-            'totalCount' => Document::count(),
+            'totalCount' => $totalCount,
         ]);
     }
 
@@ -135,7 +159,7 @@ class PanelController extends Controller
             $contentHtml = match ($template) {
                 'thesis' => $this->getThesisTemplate($title),
                 'proposal' => $this->getProposalTemplate($title),
-                'blank' => "<p>Mulai menulis draf naskah {$title} di sini...</p>",
+                'blank' => '<p><br></p>',
                 default => $this->getJournalTemplate($title),
             };
             $modelJson = $this->documentModelService->htmlToModel($contentHtml, $title);
@@ -503,88 +527,43 @@ class PanelController extends Controller
     }
 
     /**
-     * Ensure at least one default document exists if database is empty.
-     */
-    protected function ensureSeedDocumentExists(): void
-    {
-        if (Document::count() === 0) {
-            $starter = Document::create([
-                'uuid' => (string) Str::uuid(),
-                'title' => 'Rencana Proyek Penelitian 2026.docx',
-                'content_html' => '<h1>Rencana Proyek Penelitian 2026</h1><p class="lead">Panduan komprehensif implementasi teknologi berbasis naskah dan penyelarasan format dokumen otomatis.</p><hr /><h2>1. Pendahuluan & Latar Belakang</h2><p>Pengelolaan berkas dokumen teks sering kali menghadapi tantangan fragmentasi format antar aplikasi konvensional. Sistem ini menyatukan kenyamanan visual, presisi tata letak kertas A4, serta kecerdasan asistensi penulisan ke dalam satu ruang kerja tunggal.</p>',
-                'restricted_mode' => 'none',
-                'current_version' => 1,
-            ]);
-
-            DocumentVersion::create([
-                'document_id' => $starter->id,
-                'version_number' => 1,
-                'title' => $starter->title,
-                'content_html' => $starter->content_html,
-                'author' => 'Tim Pengembang Sahabat Penelitian',
-                'change_summary' => 'Inisiasi dokumen dasar bawaan sistem',
-            ]);
-
-            AuditEvent::create([
-                'document_id' => $starter->id,
-                'event_type' => 'system_init',
-                'actor' => 'Sistem',
-                'details' => ['note' => 'Dokumen bawaan diinisiasi'],
-            ]);
-        }
-    }
-
-    /**
      * Templates for initial documents
      */
     protected function getJournalTemplate(string $title): string
     {
-        return <<<HTML
-<h1>{$title}</h1>
-<p class="text-center italic text-sm">Penulis Utama¹, Penulis Pendamping²</p>
-<hr />
-<h2>Abstrak</h2>
-<p>Tuliskan ringkasan penelitian yang mencakup latar belakang, tujuan, metode yang digunakan, hasil temuan kunci, serta kontribusi ilmiah dari karya tulis ini (maksimal 250 kata).</p>
-<h2>1. Pendahuluan</h2>
-<p>Uraikan latar belakang masalah, tinjauan literatur terkini, perumusan research gap, dan tujuan spesifik dari penelitian ini.</p>
-<h2>2. Metodologi Penelitian</h2>
-<p>Jelaskan tahapan eksperimen, pengumpulan data, instrumen, dan teknik analisis data yang diterapkan.</p>
-<h2>3. Hasil dan Pembahasan</h2>
-<p>Sajikan temuan empiris dalam bentuk narasi yang didukung tabel, grafik, dan perbandingan dengan studi terdahulu.</p>
-<h2>4. Kesimpulan</h2>
-<p>Sintesiskan temuan utama dan berikan rekomendasi untuk penelitian lanjutan.</p>
-HTML;
+        return $this->outline($title, [
+            'Abstrak', '1. Pendahuluan', '2. Metodologi Penelitian', '3. Hasil dan Pembahasan',
+            '4. Kesimpulan', 'Daftar Pustaka',
+        ]);
     }
 
     protected function getThesisTemplate(string $title): string
     {
-        return <<<HTML
-<h1 class="text-center uppercase font-bold">{$title}</h1>
-<p class="text-center font-semibold">SKRIPSI / TESIS PASCASARJANA</p>
-<hr />
-<h2>BAB I PENDAHULUAN</h2>
-<h3>1.1 Latar Belakang Masalah</h3>
-<p>Uraikan fenomena, data statistik awal, dan urgensi penelitian yang melatarbelakangi penulisan karya ilmiah ini.</p>
-<h3>1.2 Rumusan Masalah</h3>
-<p>Kemukakan pertanyaan penelitian secara terarah, padat, dan jelas.</p>
-<h3>1.3 Tujuan Penelitian</h3>
-<p>Target capaian yang hendak dibuktikan dalam penelitian ini.</p>
-<h2>BAB II TINJAUAN PUSTAKA</h2>
-<p>Kajian teori dan sintesis referensi dari jurnal terakreditasi bereputasi.</p>
-HTML;
+        return $this->outline($title, [
+            'BAB I PENDAHULUAN', '1.1 Latar Belakang Masalah', '1.2 Rumusan Masalah',
+            '1.3 Tujuan Penelitian', '1.4 Manfaat Penelitian', 'BAB II TINJAUAN PUSTAKA',
+            '2.1 Penelitian Terdahulu', '2.2 Landasan Teori', 'BAB III METODE PENELITIAN',
+            '3.1 Pengumpulan Data', '3.2 Analisis Data', 'BAB IV HASIL DAN PEMBAHASAN',
+            'BAB V PENUTUP', '5.1 Kesimpulan', '5.2 Saran', 'Daftar Pustaka',
+        ]);
     }
 
     protected function getProposalTemplate(string $title): string
     {
-        return <<<HTML
-<h1>PROPOSAL PENELITIAN: {$title}</h1>
-<hr />
-<h2>1. Judul dan Bidang Fokus Riset</h2>
-<p>Deskripsikan keselarasan riset dengan rencana induk riset nasional atau institusi.</p>
-<h2>2. Peta Jalan Penelitian (Roadmap)</h2>
-<p>Tahapan pelaksanaan riset tahun ke-1 hingga tahun ke-3 beserta luaran wajib (artikel jurnal, paten, prototipe).</p>
-<h2>3. Jadwal dan Rencana Anggaran Biaya (RAB)</h2>
-<p>Alokasi kebutuhan operasional, bahan habis pakai, dan pengujian laboratorium.</p>
-HTML;
+        return $this->outline('Proposal Penelitian: '.$title, [
+            'Latar Belakang', 'Rumusan Masalah', 'Tujuan Penelitian', 'Tinjauan Pustaka',
+            'Metode Penelitian', 'Jadwal dan Anggaran', 'Daftar Pustaka',
+        ]);
+    }
+
+    private function outline(string $title, array $sections): string
+    {
+        $html = '<h1>'.e($title).'</h1>';
+        foreach ($sections as $section) {
+            $tag = preg_match('/^\d+\.\d+/', $section) ? 'h3' : 'h2';
+            $html .= "<{$tag}>".e($section)."</{$tag}><p><br></p>";
+        }
+
+        return $html;
     }
 }
