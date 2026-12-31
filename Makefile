@@ -353,7 +353,7 @@ ifeq ($(IS_VPS),1)
 	@chown -R 1000:1000 .env public storage bootstrap/cache vendor node_modules public/build
 	@chmod -R 775 storage bootstrap/cache
 	$(VPS_COMPOSE) up -d --build
-	@$(VPS_DOCKER_EXEC) nginx nginx -s reload 2>/dev/null || true
+	$(VPS_COMPOSE) up -d --no-deps --force-recreate nginx
 	@$(VPS_DOCKER_EXEC) caddy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null || true
 	$(VPS_APP_EXEC) composer install --no-dev --optimize-autoloader --no-interaction
 	@if grep -q "^APP_KEY=$$" .env; then \
